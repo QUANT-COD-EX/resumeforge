@@ -2,9 +2,11 @@ import React from 'react';
 import { ProjectTitle, LinkedInLink, GitHubLink, PortfolioLink } from './templateLinks.jsx';
 
 export default function ModernTemplate({ data }) {
-  const { personal, education, experience, skills, projects } = data;
+  const { personal, education, experience, skills, projects, achievements, certifications } = data;
   const hasContact = personal.email || personal.phone || personal.location || personal.linkedin || personal.github || personal.portfolio;
   const hasSkills = (skills?.technical?.length > 0) || (skills?.tools?.length > 0) || (skills?.soft?.length > 0);
+  const hasAchievements = achievements?.length > 0;
+  const hasCertifications = certifications?.length > 0;
 
   return (
     <div className="tpl-modern">
@@ -133,6 +135,50 @@ export default function ModernTemplate({ data }) {
                 <ul className="modern-bullets">
                   {proj.bullets.filter(Boolean).map((b, i) => <li key={i}>{b}</li>)}
                 </ul>
+              </div>
+            ))}
+          </section>
+        )}
+
+        {hasAchievements && (
+          <section className="modern-section">
+            <h2 className="modern-section-title">Achievements</h2>
+            {achievements.map((ach) => (
+              <div key={ach.id} className="modern-entry">
+                <div className="modern-entry-header">
+                  <div>
+                    <h4 className="modern-role">{ach.title}</h4>
+                    {ach.date && <span className="modern-dates">{ach.date}</span>}
+                  </div>
+                </div>
+                {ach.description && <p className="modern-summary-text">{ach.description}</p>}
+                {ach.link && (
+                  <a href={ach.link} target="_blank" rel="noopener noreferrer" className="modern-contact-link">
+                    View Proof
+                  </a>
+                )}
+              </div>
+            ))}
+          </section>
+        )}
+
+        {hasCertifications && (
+          <section className="modern-section">
+            <h2 className="modern-section-title">Certifications</h2>
+            {certifications.map((cert) => (
+              <div key={cert.id} className="modern-entry">
+                <div className="modern-entry-header">
+                  <div>
+                    <h4 className="modern-role">{cert.name}</h4>
+                    <span className="modern-company">{cert.issuer}</span>
+                  </div>
+                  {cert.date && <span className="modern-dates">{cert.date}</span>}
+                </div>
+                {cert.link && (
+                  <a href={cert.link} target="_blank" rel="noopener noreferrer" className="modern-contact-link">
+                    View Credential
+                  </a>
+                )}
               </div>
             ))}
           </section>

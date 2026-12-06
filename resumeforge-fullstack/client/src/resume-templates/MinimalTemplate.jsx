@@ -2,9 +2,11 @@ import React from 'react';
 import { ProjectTitle, LinkedInLink, GitHubLink, PortfolioLink } from './templateLinks.jsx';
 
 export default function MinimalTemplate({ data }) {
-  const { personal, education, experience, skills, projects } = data;
+  const { personal, education, experience, skills, projects, achievements, certifications } = data;
   const hasContact = personal.email || personal.phone || personal.location || personal.linkedin || personal.github || personal.portfolio;
   const hasSkills = (skills?.technical?.length > 0) || (skills?.tools?.length > 0) || (skills?.soft?.length > 0);
+  const hasAchievements = achievements?.length > 0;
+  const hasCertifications = certifications?.length > 0;
   const hasHeader = personal.fullName || personal.title || hasContact;
 
   return (
@@ -81,6 +83,46 @@ export default function MinimalTemplate({ data }) {
                 <ul className="minimal-list">
                   {proj.bullets.filter(Boolean).map((b, i) => <li key={i}>{b}</li>)}
                 </ul>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {hasAchievements && (
+        <section className="minimal-grid-section">
+          <div className="minimal-label">Achievements</div>
+          <div className="minimal-content">
+            {achievements.map((ach) => (
+              <div key={ach.id} className="minimal-item">
+                <div className="minimal-item-head">
+                  <strong>{ach.title}</strong>
+                  {ach.date && <span className="minimal-date">{ach.date}</span>}
+                </div>
+                {ach.description && <p className="minimal-summary">{ach.description}</p>}
+                {ach.link && (
+                  <a href={ach.link} target="_blank" rel="noopener noreferrer" className="minimal-link-item">View Proof</a>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {hasCertifications && (
+        <section className="minimal-grid-section">
+          <div className="minimal-label">Certifications</div>
+          <div className="minimal-content">
+            {certifications.map((cert) => (
+              <div key={cert.id} className="minimal-item">
+                <div className="minimal-item-head">
+                  <strong>{cert.name}</strong>
+                  {cert.date && <span className="minimal-date">{cert.date}</span>}
+                </div>
+                <div className="minimal-muted">{cert.issuer}</div>
+                {cert.link && (
+                  <a href={cert.link} target="_blank" rel="noopener noreferrer" className="minimal-link-item">View Credential</a>
+                )}
               </div>
             ))}
           </div>

@@ -17,7 +17,9 @@ export const EMPTY_SECTION_DEFAULTS = {
     tools: [],
     soft: []
   },
-  projects: []
+  projects: [],
+  achievements: [],
+  certifications: []
 };
 
 export const INITIAL_RESUME_STATE = {

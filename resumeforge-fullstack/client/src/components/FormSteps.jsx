@@ -280,6 +280,112 @@ export default function FormSteps({ currentStep, resumeData, updateSection, rese
     );
   };
 
+  const renderAchievementsStep = () => {
+    const achievements = resumeData.achievements || [];
+    const updateAch = (idx, field, val) => {
+      const copy = [...achievements];
+      copy[idx] = { ...copy[idx], [field]: val };
+      updateSection('achievements', copy);
+    };
+    const addAch = () => updateSection('achievements', [...achievements, { id: `ach-${Date.now()}`, title: '', description: '', date: '', link: '' }]);
+    const removeAch = (idx) => updateSection('achievements', achievements.filter((_, i) => i !== idx));
+
+    return (
+      <div className="form-step-content fade-in">
+        <div className="step-header-bar">
+          <div>
+            <h3>Achievements</h3>
+            <p className="step-subtitle">Awards, honors, publications, and notable accomplishments.</p>
+          </div>
+          <button type="button" className="btn-reset" onClick={() => resetSection('achievements')}>
+            <RotateCcw size={14} /> Reset Step
+          </button>
+        </div>
+        {achievements.map((ach, idx) => (
+          <div key={ach.id} className="repeater-card">
+            <div className="repeater-card-header">
+              <span>Achievement #{idx + 1}</span>
+              <button type="button" className="btn-icon-danger" onClick={() => removeAch(idx)}><Trash2 size={15} /></button>
+            </div>
+            <div className="form-group">
+              <label className="field-label">Title</label>
+              <input type="text" className="form-input" value={ach.title} onChange={(e) => updateAch(idx, 'title', e.target.value)} placeholder="e.g., Hackathon Winner, Dean's List" />
+            </div>
+            <div className="form-group">
+              <label className="field-label">Description</label>
+              <textarea rows={3} className="form-input" value={ach.description} onChange={(e) => updateAch(idx, 'description', e.target.value)} placeholder="Brief description of the achievement..." />
+            </div>
+            <div className="form-grid-2">
+              <div className="form-group">
+                <label className="field-label">Date / Year</label>
+                <input type="text" className="form-input" value={ach.date} onChange={(e) => updateAch(idx, 'date', e.target.value)} placeholder="2024" />
+              </div>
+              <div className="form-group">
+                <label className="field-label">Drive Link (Optional)</label>
+                <input type="url" className="form-input" value={ach.link} onChange={(e) => updateAch(idx, 'link', e.target.value)} placeholder="https://drive.google.com/..." />
+              </div>
+            </div>
+          </div>
+        ))}
+        <button type="button" className="btn-dashed-add" onClick={addAch}><Plus size={16} /> Add Achievement</button>
+      </div>
+    );
+  };
+
+  const renderCertificationsStep = () => {
+    const certifications = resumeData.certifications || [];
+    const updateCert = (idx, field, val) => {
+      const copy = [...certifications];
+      copy[idx] = { ...copy[idx], [field]: val };
+      updateSection('certifications', copy);
+    };
+    const addCert = () => updateSection('certifications', [...certifications, { id: `cert-${Date.now()}`, name: '', issuer: '', date: '', link: '' }]);
+    const removeCert = (idx) => updateSection('certifications', certifications.filter((_, i) => i !== idx));
+
+    return (
+      <div className="form-step-content fade-in">
+        <div className="step-header-bar">
+          <div>
+            <h3>Certifications</h3>
+            <p className="step-subtitle">Professional certifications, licenses, and credentials.</p>
+          </div>
+          <button type="button" className="btn-reset" onClick={() => resetSection('certifications')}>
+            <RotateCcw size={14} /> Reset Step
+          </button>
+        </div>
+        {certifications.map((cert, idx) => (
+          <div key={cert.id} className="repeater-card">
+            <div className="repeater-card-header">
+              <span>Certification #{idx + 1}</span>
+              <button type="button" className="btn-icon-danger" onClick={() => removeCert(idx)}><Trash2 size={15} /></button>
+            </div>
+            <div className="form-grid-2">
+              <div className="form-group">
+                <label className="field-label">Certification Name</label>
+                <input type="text" className="form-input" value={cert.name} onChange={(e) => updateCert(idx, 'name', e.target.value)} placeholder="e.g., AWS Certified Solutions Architect" />
+              </div>
+              <div className="form-group">
+                <label className="field-label">Issuing Organization</label>
+                <input type="text" className="form-input" value={cert.issuer} onChange={(e) => updateCert(idx, 'issuer', e.target.value)} placeholder="e.g., Amazon Web Services" />
+              </div>
+            </div>
+            <div className="form-grid-2">
+              <div className="form-group">
+                <label className="field-label">Date Earned</label>
+                <input type="text" className="form-input" value={cert.date} onChange={(e) => updateCert(idx, 'date', e.target.value)} placeholder="2024-03-15" />
+              </div>
+              <div className="form-group">
+                <label className="field-label">Credential URL (Optional)</label>
+                <input type="url" className="form-input" value={cert.link} onChange={(e) => updateCert(idx, 'link', e.target.value)} placeholder="https://credly.com/..." />
+              </div>
+            </div>
+          </div>
+        ))}
+        <button type="button" className="btn-dashed-add" onClick={addCert}><Plus size={16} /> Add Certification</button>
+      </div>
+    );
+  };
+
   const renderTemplateStep = () => (
     <div className="form-step-content fade-in">
       <div className="step-header-bar">
@@ -301,7 +407,9 @@ export default function FormSteps({ currentStep, resumeData, updateSection, rese
     case 2: return renderExperienceStep();
     case 3: return renderSkillsStep();
     case 4: return renderProjectsStep();
-    case 5: return renderTemplateStep();
+    case 5: return renderAchievementsStep();
+    case 6: return renderCertificationsStep();
+    case 7: return renderTemplateStep();
     default: return renderPersonalStep();
   }
 }

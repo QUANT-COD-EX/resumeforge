@@ -42,6 +42,46 @@ def build_resume_docx(resume_data: dict) -> bytes:
             if b.strip():
                 doc.add_paragraph(b.strip(), style="List Bullet")
 
+    # Achievements
+    achievements = resume_data.get("achievements", [])
+    if achievements:
+        doc.add_heading("Achievements", level=2)
+        for ach in achievements:
+            title = ach.get('title', '')
+            date = ach.get('date', '')
+            desc = ach.get('description', '')
+            link = ach.get('link', '')
+            heading_text = f"{title}" + (f" ({date})" if date else "")
+            doc.add_heading(heading_text, level=3)
+            if desc:
+                doc.add_paragraph(desc)
+            if link:
+                p = doc.add_paragraph()
+                p.add_run("Proof: ").bold = True
+                run = p.add_run(link)
+                run.font.color.rgb = None  # Default color
+
+    # Certifications
+    certifications = resume_data.get("certifications", [])
+    if certifications:
+        doc.add_heading("Certifications", level=2)
+        for cert in certifications:
+            name = cert.get('name', '')
+            issuer = cert.get('issuer', '')
+            date = cert.get('date', '')
+            link = cert.get('link', '')
+            heading_text = f"{name}"
+            if issuer:
+                heading_text += f" — {issuer}"
+            if date:
+                heading_text += f" ({date})"
+            doc.add_heading(heading_text, level=3)
+            if link:
+                p = doc.add_paragraph()
+                p.add_run("Credential: ").bold = True
+                run = p.add_run(link)
+                run.font.color.rgb = None
+
     for edu in resume_data.get("education", []):
         doc.add_heading("Education", level=2)
         doc.add_paragraph(f"{edu.get('degree', '')}, {edu.get('institution', '')} ({edu.get('startDate', '')} - {edu.get('endDate', '')})")

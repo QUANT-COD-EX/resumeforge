@@ -27,6 +27,10 @@ import { downloadResumePdf } from './utils/exportPdf.js';
 export default function App() {
   const [resumeData, setResumeData] = useLocalStorage('resumeforge_v2', INITIAL_RESUME_STATE);
   const [currentStep, setCurrentStep] = useLocalStorage('resumeforge_step', 0);
+
+  // Ensure new fields exist for backward compatibility with old localStorage data
+  if (!resumeData.achievements) resumeData.achievements = [];
+  if (!resumeData.certifications) resumeData.certifications = [];
   const [isAiOpen, setIsAiOpen] = useState(false);
   const [isTailorOpen, setIsTailorOpen] = useState(false);
   const [isImportOpen, setIsImportOpen] = useState(false);
@@ -140,13 +144,23 @@ export default function App() {
       // Fallback client-side Word export if service is unavailable
     }
 
-    const { personal, education, experience, skills, projects } = resumeData;
+    const { personal, education, experience, skills, projects, achievements, certifications } = resumeData;
     const socialLinks = [
       personal.linkedin ? `<a href="${personal.linkedin}">LinkedIn</a>` : '',
       personal.github ? `<a href="${personal.github}">GitHub</a>` : '',
       personal.portfolio ? `<a href="${personal.portfolio}">Portfolio</a>` : ''
     ].filter(Boolean);
     const contactLine = [personal.title, personal.email, personal.phone, personal.location, ...socialLinks].filter(Boolean).join(' | ');
+
+    const achievementsHtml = achievements.length > 0 ? `
+        <h3>Achievements</h3>
+        ${achievements.map((a) => `<p><b>${a.title}</b> (${a.date})${a.link ? ` — <a href="${a.link}">View</a>` : ''}</p><p>${a.description}</p>`).join('')}
+      ` : '';
+
+    const certificationsHtml = certifications.length > 0 ? `
+        <h3>Certifications</h3>
+        ${certifications.map((c) => `<p><b>${c.name}</b> — ${c.issuer} (${c.date})${c.link ? ` — <a href="${c.link}">Credential</a>` : ''}</p>`).join('')}
+      ` : '';
 
     const htmlContent = `
       <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
@@ -160,6 +174,8 @@ export default function App() {
         ${experience.map((e) => `<p><b>${e.role}</b> - ${e.company} (${e.startDate} - ${e.endDate})</p><ul>${e.bullets.map((b) => `<li>${b}</li>`).join('')}</ul>`).join('')}
         <h3>Projects</h3>
         ${projects.map((p) => `<p><b>${p.link ? `<a href="${p.link}">${p.name}</a>` : p.name}</b> (${p.techStack})</p><ul>${p.bullets.map((b) => `<li>${b}</li>`).join('')}</ul>`).join('')}
+        ${achievementsHtml}
+        ${certificationsHtml}
         <h3>Education</h3>
         ${education.map((ed) => `<p><b>${ed.degree}</b>, ${ed.institution} (${ed.startDate} - ${ed.endDate}) — GPA: ${ed.gpa}</p>`).join('')}
         <h3>Skills</h3>
@@ -357,12 +373,12 @@ export default function App() {
             >
               <ChevronLeft size={16} /> Previous
             </button>
-            <span className="step-counter">Step {currentStep + 1} of 6</span>
+            <span className="step-counter">Step {currentStep + 1} of 8</span>
             <button
               type="button"
               className="btn-primary"
-              disabled={currentStep === 5}
-              onClick={() => setCurrentStep((s) => Math.min(5, s + 1))}
+              disabled={currentStep === 7}
+              onClick={() => setCurrentStep((s) => Math.min(7, s + 1))}
             >
               Next Step <ChevronRight size={16} />
             </button>

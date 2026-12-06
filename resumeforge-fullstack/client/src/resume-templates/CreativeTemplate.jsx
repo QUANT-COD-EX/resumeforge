@@ -2,9 +2,11 @@ import React from 'react';
 import { ProjectTitle, LinkedInLink, GitHubLink, PortfolioLink } from './templateLinks.jsx';
 
 export default function CreativeTemplate({ data }) {
-  const { personal, education, experience, skills, projects } = data;
+  const { personal, education, experience, skills, projects, achievements, certifications } = data;
   const hasContact = personal.email || personal.phone || personal.location || personal.linkedin || personal.github || personal.portfolio;
   const hasSkills = (skills?.technical?.length > 0) || (skills?.tools?.length > 0) || (skills?.soft?.length > 0);
+  const hasAchievements = achievements?.length > 0;
+  const hasCertifications = certifications?.length > 0;
   const hasHeader = personal.fullName || personal.title || hasContact;
 
   return (
@@ -109,6 +111,36 @@ export default function CreativeTemplate({ data }) {
                     <h4>{edu.degree}</h4>
                     <p>{edu.institution}</p>
                     <small>{edu.startDate} – {edu.endDate} {edu.gpa && `• GPA: ${edu.gpa}`}</small>
+                  </div>
+                ))}
+              </section>
+            )}
+
+            {hasAchievements && (
+              <section className="creative-section">
+                <h2 className="creative-heading">Achievements</h2>
+                {achievements.map((ach) => (
+                  <div key={ach.id} className="creative-edu-box">
+                    <h4>{ach.title}</h4>
+                    {ach.description && <p>{ach.description}</p>}
+                    <small>{ach.date} {ach.link && (
+                      <a href={ach.link} target="_blank" rel="noopener noreferrer" className="creative-link-item">View Proof</a>
+                    )}</small>
+                  </div>
+                ))}
+              </section>
+            )}
+
+            {hasCertifications && (
+              <section className="creative-section">
+                <h2 className="creative-heading">Certifications</h2>
+                {certifications.map((cert) => (
+                  <div key={cert.id} className="creative-edu-box">
+                    <h4>{cert.name}</h4>
+                    <p>{cert.issuer}</p>
+                    <small>{cert.date} {cert.link && (
+                      <a href={cert.link} target="_blank" rel="noopener noreferrer" className="creative-link-item">View Credential</a>
+                    )}</small>
                   </div>
                 ))}
               </section>

@@ -1,5 +1,5 @@
 import React from 'react';
-import { User, GraduationCap, Briefcase, Wrench, FolderGit2, Palette } from 'lucide-react';
+import { User, GraduationCap, Briefcase, Wrench, FolderGit2, Palette, Trophy, Award } from 'lucide-react';
 
 const STEPS = [
   { id: 0, label: 'Personal', icon: User },
@@ -7,7 +7,9 @@ const STEPS = [
   { id: 2, label: 'Experience', icon: Briefcase },
   { id: 3, label: 'Skills', icon: Wrench },
   { id: 4, label: 'Projects', icon: FolderGit2 },
-  { id: 5, label: 'Templates', icon: Palette }
+  { id: 5, label: 'Achievements', icon: Trophy },
+  { id: 6, label: 'Certifications', icon: Award },
+  { id: 7, label: 'Templates', icon: Palette }
 ];
 
 export default function StepIndicator({ currentStep, setCurrentStep, completion }) {

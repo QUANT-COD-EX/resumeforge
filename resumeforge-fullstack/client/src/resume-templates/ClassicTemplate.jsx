@@ -2,9 +2,11 @@ import React from 'react';
 import { ProjectTitle, LinkedInLink, GitHubLink, PortfolioLink } from './templateLinks.jsx';
 
 export default function ClassicTemplate({ data }) {
-  const { personal, education, experience, skills, projects } = data;
+  const { personal, education, experience, skills, projects, achievements, certifications } = data;
   const hasContact = personal.location || personal.phone || personal.email || personal.linkedin || personal.github || personal.portfolio;
   const hasSkills = (skills?.technical?.length > 0) || (skills?.tools?.length > 0) || (skills?.soft?.length > 0);
+  const hasAchievements = achievements?.length > 0;
+  const hasCertifications = certifications?.length > 0;
   const hasHeader = personal.fullName || personal.title || hasContact;
 
   return (
@@ -92,6 +94,44 @@ export default function ClassicTemplate({ data }) {
               <ul className="classic-bullets">
                 {proj.bullets.filter(Boolean).map((b, i) => <li key={i}>{b}</li>)}
               </ul>
+            </div>
+          ))}
+        </section>
+      )}
+
+      {hasAchievements && (
+        <section className="classic-section">
+          <h2 className="classic-section-heading">Achievements</h2>
+          {achievements.map((ach) => (
+            <div key={ach.id} className="classic-block">
+              <div className="classic-row-between">
+                <strong>{ach.title}</strong>
+                {ach.date && <span>{ach.date}</span>}
+              </div>
+              {ach.description && <p className="classic-paragraph">{ach.description}</p>}
+              {ach.link && (
+                <p><a href={ach.link} target="_blank" rel="noopener noreferrer" className="classic-link-item">View Proof</a></p>
+              )}
+            </div>
+          ))}
+        </section>
+      )}
+
+      {hasCertifications && (
+        <section className="classic-section">
+          <h2 className="classic-section-heading">Certifications</h2>
+          {certifications.map((cert) => (
+            <div key={cert.id} className="classic-block">
+              <div className="classic-row-between">
+                <strong>{cert.name}</strong>
+                {cert.date && <span>{cert.date}</span>}
+              </div>
+              <div className="classic-row-between italic-row">
+                <span>{cert.issuer}</span>
+              </div>
+              {cert.link && (
+                <p><a href={cert.link} target="_blank" rel="noopener noreferrer" className="classic-link-item">View Credential</a></p>
+              )}
             </div>
           ))}
         </section>
