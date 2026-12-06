@@ -7,7 +7,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel
 from typing import Dict, Any, Optional
 
-from services.prompts import build_feedback_prompt, build_improve_line_prompt, build_tailor_prompt
+from services.prompts import build_feedback_prompt, build_improve_line_prompt, build_tailor_prompt, build_ats_analysis_prompt
 from services.llm_router import generate_structured_json
 from services.docx_generator import build_resume_docx
 
@@ -57,6 +57,13 @@ def ai_improve_line(req: ImproveLineRequest):
 def ai_tailor_resume(req: TailorRequest):
     try:
         return generate_structured_json(build_tailor_prompt(req.resumeData, req.jobDescription))
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+
+@app.post("/ai/ats-analysis")
+def ai_ats_analysis(req: FeedbackRequest):
+    try:
+        return generate_structured_json(build_ats_analysis_prompt(req.resumeData))
     except Exception as exc:
         raise HTTPException(status_code=503, detail=str(exc))
 

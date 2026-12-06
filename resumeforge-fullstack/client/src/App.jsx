@@ -398,7 +398,7 @@ export default function App() {
         onClose={() => setIsImportOpen(false)}
         onImport={handleImportParsedResume}
       />
-      <AiFeedbackModal isOpen={isAiOpen} onClose={() => setIsAiOpen(false)} resumeData={resumeData} />
+      <AiFeedbackModal isOpen={isAiOpen} onClose={() => setIsAiOpen(false)} resumeData={resumeData} setCurrentStep={setCurrentStep} />
       <TailorModal isOpen={isTailorOpen} onClose={() => setIsTailorOpen(false)} resumeData={resumeData} updateSection={updateSection} />
 
       {/* Direct Download Toast */}
