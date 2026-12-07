@@ -4,6 +4,7 @@ import html2pdf from 'html2pdf.js';
  * Directly downloads the resume as a STRICT 1-PAGE A4 PDF with active clickable hyperlinks.
  * Bypasses all browser print dialogs, virtual printer drivers, and "Microsoft Print to PDF".
  * Guaranteed to produce exactly 1 page (page count === 1).
+ * Automatically crops excessive whitespace at bottom when content is sparse.
  *
  * @param {string} fullName - Candidate's full name for the file naming (e.g. Aarav_Mehta_Resume.pdf)
  * @param {object|null} resumeData - Full resume state to embed into PDF metadata for 100% lossless re-import
@@ -34,11 +35,18 @@ export async function downloadResumePdf(fullName = 'Resume', resumeData = null) 
     scaleWrapper.style.height = 'auto';
   }
 
-  // Force reflow and measure unscaled height
+  // Force reflow and measure ACTUAL content height (not min-height)
   void target.offsetHeight;
-  const unscaledHeight = target.scrollHeight;
-  const a4MaxHeightPx = 1120; // 296.5mm in pixels at 96 DPI (strictly avoids subpixel spillover onto page 2)
-  const fitRatio = unscaledHeight > a4MaxHeightPx ? a4MaxHeightPx / unscaledHeight : 1;
+  
+  // Get the actual rendered content height by finding the last visible element
+  const templateContent = target.querySelector('[class^="tpl-"]');
+  const actualContentHeight = templateContent ? templateContent.getBoundingClientRect().height : target.scrollHeight;
+  
+  // Use the greater of actual content or a reasonable minimum, but cap at A4
+  const a4MaxHeightPx = 1120; // 296.5mm in pixels at 96 DPI
+  const minContentHeight = 600; // Minimum reasonable content height
+  const effectiveContentHeight = Math.min(Math.max(actualContentHeight, minContentHeight), a4MaxHeightPx);
+  const fitRatio = actualContentHeight > a4MaxHeightPx ? a4MaxHeightPx / actualContentHeight : 1;
 
   // Save original target inline styles
   const prevTargetTransform = target.style.transform;
@@ -52,11 +60,13 @@ export async function downloadResumePdf(fullName = 'Resume', resumeData = null) 
   if (fitRatio < 1) {
     target.style.transformOrigin = 'top center';
     target.style.transform = `scale(${fitRatio.toFixed(4)})`;
-    target.style.height = `${(unscaledHeight * fitRatio).toFixed(1)}px`;
+    target.style.height = `${(actualContentHeight * fitRatio).toFixed(1)}px`;
     target.style.maxHeight = `${a4MaxHeightPx}px`;
     target.style.minHeight = '0px';
   } else {
-    target.style.maxHeight = `${a4MaxHeightPx}px`;
+    // For content that fits, use actual content height to avoid blank space
+    target.style.height = `${effectiveContentHeight}px`;
+    target.style.maxHeight = `${effectiveContentHeight}px`;
     target.style.minHeight = '0px';
   }
   target.style.overflow = 'hidden';
@@ -74,14 +84,16 @@ export async function downloadResumePdf(fullName = 'Resume', resumeData = null) 
       scrollY: 0,
       scrollX: 0,
       width: 794,
-      height: a4MaxHeightPx
+      height: Math.round(effectiveContentHeight * (fitRatio < 1 ? fitRatio : 1))
     },
     jsPDF: {
       unit: 'mm',
       format: 'a4',
       orientation: 'portrait'
     },
-    enableLinks: true
+    enableLinks: true,
+    // Auto-size page to content when content is shorter than A4
+    pagebreak: { mode: 'avoid-all', avoid: ['tr', 'img', '.modern-entry', '.classic-block', '.minimal-item', '.creative-card'] }
   };
 
   try {
