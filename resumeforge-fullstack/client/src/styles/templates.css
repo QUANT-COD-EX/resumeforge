@@ -301,3 +301,139 @@ body.is-exporting-pdf #a4-print-target {
 .creative-proj-title-link:hover {
   color: #7c3aed;
 }
+
+/* ==========================================================================
+   PDF EXPORT MODE - Minimal margins and padding for maximum content space
+   ========================================================================== */
+.a4-sheet.pdf-export {
+  min-height: auto !important;
+  height: auto !important;
+}
+
+/* Modern Template - PDF Export */
+.tpl-modern.pdf-export {
+  min-height: auto !important;
+}
+.tpl-modern.pdf-export .modern-sidebar {
+  padding: 16px 14px;
+}
+.tpl-modern.pdf-export .modern-main {
+  padding: 16px 18px;
+}
+.tpl-modern.pdf-export .modern-section {
+  margin-bottom: 14px;
+}
+.tpl-modern.pdf-export .modern-section-title {
+  margin-bottom: 8px;
+  padding-bottom: 3px;
+}
+.tpl-modern.pdf-export .modern-entry {
+  margin-bottom: 10px;
+}
+.tpl-modern.pdf-export .modern-bullets {
+  padding-left: 12px;
+  font-size: 0.76rem;
+  line-height: 1.45;
+}
+.tpl-modern.pdf-export .modern-bullets li {
+  margin-bottom: 2px;
+}
+.tpl-modern.pdf-export .modern-side-section {
+  margin-top: 16px;
+}
+.tpl-modern.pdf-export .modern-side-heading {
+  margin-bottom: 6px;
+  padding-bottom: 3px;
+}
+.tpl-modern.pdf-export .modern-edu-item {
+  margin-bottom: 8px;
+}
+.tpl-modern.pdf-export .modern-skill-group {
+  margin-bottom: 6px;
+}
+.tpl-modern.pdf-export .modern-skill-tags {
+  gap: 3px;
+}
+.tpl-modern.pdf-export .modern-tag {
+  font-size: 0.64rem;
+  padding: 2px 5px;
+}
+
+/* Classic Template - PDF Export */
+.tpl-classic.pdf-export {
+  padding: 14mm 12mm;
+}
+.tpl-classic.pdf-export .classic-header {
+  padding-bottom: 6px;
+  margin-bottom: 10px;
+}
+.tpl-classic.pdf-export .classic-section {
+  margin-bottom: 10px;
+}
+.tpl-classic.pdf-export .classic-section-heading {
+  margin-bottom: 5px;
+  padding-bottom: 2px;
+}
+.tpl-classic.pdf-export .classic-block {
+  margin-bottom: 7px;
+}
+.tpl-classic.pdf-export .classic-bullets {
+  padding-left: 14px;
+  line-height: 1.42;
+}
+
+/* Minimal Template - PDF Export */
+.tpl-minimal.pdf-export {
+  padding: 16mm 14mm;
+}
+.tpl-minimal.pdf-export .minimal-header {
+  padding-bottom: 12px;
+  margin-bottom: 12px;
+}
+.tpl-minimal.pdf-export .minimal-grid-section {
+  padding: 8px 0;
+}
+.tpl-minimal.pdf-export .minimal-item {
+  margin-bottom: 8px;
+}
+.tpl-minimal.pdf-export .minimal-list {
+  padding-left: 12px;
+  line-height: 1.45;
+}
+
+/* Creative Template - PDF Export */
+.tpl-creative.pdf-export .creative-banner {
+  padding: 18px 20px;
+}
+.tpl-creative.pdf-export .creative-body {
+  padding: 16px 18px;
+}
+.tpl-creative.pdf-export .creative-summary-box {
+  padding: 8px 12px;
+  margin-bottom: 14px;
+}
+.tpl-creative.pdf-export .creative-section {
+  margin-bottom: 14px;
+}
+.tpl-creative.pdf-export .creative-heading {
+  margin-bottom: 8px;
+}
+.tpl-creative.pdf-export .creative-card {
+  margin-bottom: 10px;
+  padding-bottom: 8px;
+}
+.tpl-creative.pdf-export .creative-bullets {
+  padding-left: 12px;
+  line-height: 1.45;
+}
+.tpl-creative.pdf-export .creative-edu-box {
+  padding: 8px;
+  margin-bottom: 6px;
+}
+.tpl-creative.pdf-export .creative-Badge-cloud {
+  gap: 4px;
+}
+.tpl-creative.pdf-export .creative-skill-pill {
+  font-size: 0.68rem;
+  padding: 3px 7px;
+}

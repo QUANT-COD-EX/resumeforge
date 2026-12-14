@@ -2,9 +2,9 @@ import html2pdf from 'html2pdf.js';
 
 /**
  * Directly downloads the resume as a STRICT 1-PAGE A4 PDF with active clickable hyperlinks.
+ * Uses minimal margins (10mm) and scales content to fit without cropping.
  * Bypasses all browser print dialogs, virtual printer drivers, and "Microsoft Print to PDF".
  * Guaranteed to produce exactly 1 page (page count === 1).
- * Automatically crops excessive whitespace at bottom when content is sparse.
  *
  * @param {string} fullName - Candidate's full name for the file naming (e.g. Aarav_Mehta_Resume.pdf)
  * @param {object|null} resumeData - Full resume state to embed into PDF metadata for 100% lossless re-import
@@ -21,32 +21,52 @@ export async function downloadResumePdf(fullName = 'Resume', resumeData = null) 
   const filename = `${cleanName}_Resume.pdf`;
 
   // Find the scale wrapper to temporarily remove the preview CSS scale
-  // so html2canvas captures at exact 100% 1:1 A4 resolution
   const scaleWrapper = target.closest('.a4-scale-wrapper');
   const prevTransform = scaleWrapper ? scaleWrapper.style.transform : '';
   const prevTransition = scaleWrapper ? scaleWrapper.style.transition : '';
   const prevHeight = scaleWrapper ? scaleWrapper.style.height : '';
   const prevWidth = scaleWrapper ? scaleWrapper.style.width : '';
 
+  // A4 dimensions in mm and pixels (at 96 DPI)
+  const A4_WIDTH_MM = 210;
+  const A4_HEIGHT_MM = 297;
+  const MARGIN_MM = 10; // Minimal 10mm margins on all sides
+  const CONTENT_WIDTH_MM = A4_WIDTH_MM - 2 * MARGIN_MM; // 190mm
+  const CONTENT_HEIGHT_MM = A4_HEIGHT_MM - 2 * MARGIN_MM; // 277mm
+  const PX_PER_MM = 96 / 25.4; // ~3.78 pixels per mm at 96 DPI
+  const A4_WIDTH_PX = Math.round(A4_WIDTH_MM * PX_PER_MM); // ~794px
+  const A4_HEIGHT_PX = Math.round(A4_HEIGHT_MM * PX_PER_MM); // ~1123px
+  const CONTENT_WIDTH_PX = Math.round(CONTENT_WIDTH_MM * PX_PER_MM); // ~718px
+  const CONTENT_HEIGHT_PX = Math.round(CONTENT_HEIGHT_MM * PX_PER_MM); // ~1047px
+
   if (scaleWrapper) {
     scaleWrapper.style.transition = 'none';
     scaleWrapper.style.transform = 'none';
-    scaleWrapper.style.width = '210mm';
+    scaleWrapper.style.width = `${A4_WIDTH_MM}mm`;
     scaleWrapper.style.height = 'auto';
   }
 
-  // Force reflow and measure ACTUAL content height (not min-height)
+  // Force reflow and measure actual content at full size (no preview scale)
   void target.offsetHeight;
-  
-  // Get the actual rendered content height by finding the last visible element
+
   const templateContent = target.querySelector('[class^="tpl-"]');
-  const actualContentHeight = templateContent ? templateContent.getBoundingClientRect().height : target.scrollHeight;
   
-  // Use the greater of actual content or a reasonable minimum, but cap at A4
-  const a4MaxHeightPx = 1120; // 296.5mm in pixels at 96 DPI
-  const minContentHeight = 600; // Minimum reasonable content height
-  const effectiveContentHeight = Math.min(Math.max(actualContentHeight, minContentHeight), a4MaxHeightPx);
-  const fitRatio = actualContentHeight > a4MaxHeightPx ? a4MaxHeightPx / actualContentHeight : 1;
+  // Apply PDF export mode class for minimal padding
+  const originalTemplateClass = templateContent?.className || '';
+  if (templateContent) {
+    templateContent.classList.add('pdf-export');
+  }
+
+  // Force reflow after adding pdf-export class
+  void target.offsetHeight;
+
+  const actualContentHeight = templateContent ? templateContent.getBoundingClientRect().height : target.scrollHeight;
+  const actualContentWidth = templateContent ? templateContent.getBoundingClientRect().width : target.scrollWidth;
+
+  // Calculate scale factor to fit content within printable area with minimal margins
+  const scaleX = CONTENT_WIDTH_PX / actualContentWidth;
+  const scaleY = CONTENT_HEIGHT_PX / actualContentHeight;
+  const fitRatio = Math.min(scaleX, scaleY, 1); // Never upscale beyond 100%
 
   // Save original target inline styles
   const prevTargetTransform = target.style.transform;
@@ -55,26 +75,30 @@ export async function downloadResumePdf(fullName = 'Resume', resumeData = null) 
   const prevTargetMaxH = target.style.maxHeight;
   const prevTargetMinH = target.style.minHeight;
   const prevTargetOverflow = target.style.overflow;
+  const prevTargetWidth = target.style.width;
 
-  // If content exceeds 1 A4 page, scale it proportionally so it fits completely on 1 single page
-  if (fitRatio < 1) {
-    target.style.transformOrigin = 'top center';
-    target.style.transform = `scale(${fitRatio.toFixed(4)})`;
-    target.style.height = `${(actualContentHeight * fitRatio).toFixed(1)}px`;
-    target.style.maxHeight = `${a4MaxHeightPx}px`;
-    target.style.minHeight = '0px';
-  } else {
-    // For content that fits, use actual content height to avoid blank space
-    target.style.height = `${effectiveContentHeight}px`;
-    target.style.maxHeight = `${effectiveContentHeight}px`;
-    target.style.minHeight = '0px';
-  }
+  // Apply scaling to fit content within A4 with minimal margins
+  const scaledWidth = actualContentWidth * fitRatio;
+  const scaledHeight = actualContentHeight * fitRatio;
+
+  target.style.transformOrigin = 'top center';
+  target.style.transform = `scale(${fitRatio.toFixed(4)})`;
+  target.style.width = `${actualContentWidth}px`;
+  target.style.height = `${scaledHeight}px`;
+  target.style.maxHeight = `${A4_HEIGHT_PX}px`;
+  target.style.minHeight = '0px';
   target.style.overflow = 'hidden';
+
+  // Also scale the wrapper to match
+  if (scaleWrapper) {
+    scaleWrapper.style.width = `${scaledWidth}px`;
+    scaleWrapper.style.height = `${scaledHeight}px`;
+  }
 
   void target.offsetHeight;
 
   const opt = {
-    margin: 0,
+    margin: [MARGIN_MM, MARGIN_MM, MARGIN_MM, MARGIN_MM], // 10mm margins on all sides
     filename: filename,
     image: { type: 'jpeg', quality: 0.98 },
     html2canvas: {
@@ -83,8 +107,11 @@ export async function downloadResumePdf(fullName = 'Resume', resumeData = null) 
       logging: false,
       scrollY: 0,
       scrollX: 0,
-      width: 794,
-      height: Math.round(effectiveContentHeight * (fitRatio < 1 ? fitRatio : 1))
+      width: A4_WIDTH_PX,
+      height: A4_HEIGHT_PX,
+      // Capture the full A4 area including margins
+      x: 0,
+      y: 0
     },
     jsPDF: {
       unit: 'mm',
@@ -92,7 +119,6 @@ export async function downloadResumePdf(fullName = 'Resume', resumeData = null) 
       orientation: 'portrait'
     },
     enableLinks: true,
-    // Auto-size page to content when content is shorter than A4
     pagebreak: { mode: 'avoid-all', avoid: ['tr', 'img', '.modern-entry', '.classic-block', '.minimal-item', '.creative-card'] }
   };
 
@@ -151,5 +177,11 @@ export async function downloadResumePdf(fullName = 'Resume', resumeData = null) 
     target.style.maxHeight = prevTargetMaxH;
     target.style.minHeight = prevTargetMinH;
     target.style.overflow = prevTargetOverflow;
+    target.style.width = prevTargetWidth;
+
+    // Remove PDF export class
+    if (templateContent) {
+      templateContent.className = originalTemplateClass;
+    }
   }
 }
