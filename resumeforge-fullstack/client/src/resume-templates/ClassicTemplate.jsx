@@ -9,6 +9,29 @@ export default function ClassicTemplate({ data }) {
   const hasCertifications = certifications?.length > 0;
   const hasHeader = personal.fullName || personal.title || hasContact;
 
+  const infoItems = [
+    personal.location && <span key="loc">{personal.location}</span>,
+    personal.phone && <span key="phone">{personal.phone}</span>,
+    personal.email && <span key="email">{personal.email}</span>
+  ].filter(Boolean);
+
+  const linkItems = [
+    personal.linkedin && <LinkedInLink key="li" url={personal.linkedin} className="classic-link-item" iconSize={12} />,
+    personal.github && <GitHubLink key="gh" url={personal.github} className="classic-link-item" iconSize={12} />,
+    personal.portfolio && <PortfolioLink key="pf" url={personal.portfolio} className="classic-link-item" iconSize={12} />
+  ].filter(Boolean);
+
+  const renderSeparatedRow = (items, key) => (
+    <div key={key} className="classic-contact-row">
+      {items.map((item, idx) => (
+        <React.Fragment key={item.key}>
+          {idx > 0 && <span className="classic-sep"> • </span>}
+          {item}
+        </React.Fragment>
+      ))}
+    </div>
+  );
+
   return (
     <div className="tpl-classic">
       {hasHeader && (
@@ -17,17 +40,8 @@ export default function ClassicTemplate({ data }) {
           {personal.title && <p className="classic-title">{personal.title}</p>}
           {hasContact && (
             <div className="classic-contact-bar">
-              {personal.location && <span>{personal.location}</span>}
-              {personal.location && personal.phone && <span className="classic-sep"> • </span>}
-              {personal.phone && <span>{personal.phone}</span>}
-              {(personal.location || personal.phone) && personal.email && <span className="classic-sep"> • </span>}
-              {personal.email && <span>{personal.email}</span>}
-              {(personal.location || personal.phone || personal.email) && personal.linkedin && <span className="classic-sep"> • </span>}
-              {personal.linkedin && <LinkedInLink url={personal.linkedin} className="classic-link-item" iconSize={12} />}
-              {personal.github && <span className="classic-sep"> • </span>}
-              {personal.github && <GitHubLink url={personal.github} className="classic-link-item" iconSize={12} />}
-              {personal.portfolio && <span className="classic-sep"> • </span>}
-              {personal.portfolio && <PortfolioLink url={personal.portfolio} className="classic-link-item" iconSize={12} />}
+              {infoItems.length > 0 && renderSeparatedRow(infoItems, 'info')}
+              {linkItems.length > 0 && renderSeparatedRow(linkItems, 'links')}
             </div>
           )}
         </header>
