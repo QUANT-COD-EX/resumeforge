@@ -9,8 +9,37 @@ import {
   Sparkles,
   ArrowRight
 } from 'lucide-react';
-import { extractText, extractLinks } from 'unpdf';
+import { extractText, extractLinks, getMeta } from 'unpdf';
 import { parseResumeFromTextAndLinks } from '../utils/resumeParser.js';
+
+function normalizeImportedResume(data) {
+  if (!data || typeof data !== 'object') return data;
+  const achievements = Array.isArray(data.achievements)
+    ? data.achievements
+        .filter((a) => a && typeof a === 'object')
+        .map((a, idx) => ({
+          id: typeof a.id === 'string' && a.id.trim() ? a.id.trim() : `ach-${idx + 1}`,
+          title: typeof a.title === 'string' ? a.title.trim() : '',
+          description: typeof a.description === 'string' ? a.description.trim() : '',
+          date: typeof a.date === 'string' ? a.date.trim() : '',
+          link: typeof a.link === 'string' ? a.link.trim() : ''
+        }))
+        .filter((a) => a.title || a.description)
+    : [];
+  const certifications = Array.isArray(data.certifications)
+    ? data.certifications
+        .filter((c) => c && typeof c === 'object')
+        .map((c, idx) => ({
+          id: typeof c.id === 'string' && c.id.trim() ? c.id.trim() : `cert-${idx + 1}`,
+          name: typeof c.name === 'string' ? c.name.trim() : '',
+          issuer: typeof c.issuer === 'string' ? c.issuer.trim() : '',
+          date: typeof c.date === 'string' ? c.date.trim() : '',
+          link: typeof c.link === 'string' ? c.link.trim() : ''
+        }))
+        .filter((c) => c.name)
+    : [];
+  return { ...data, achievements, certifications };
+}
 
 export default function ImportPdfModal({ isOpen, onClose, onImport }) {
   const [file, setFile] = useState(null);
@@ -42,12 +71,35 @@ export default function ImportPdfModal({ isOpen, onClose, onImport }) {
       const latin1 = new TextDecoder('latin1').decode(arrayBuffer);
 
       // Fast-path: check if file was exported by ResumeForge with embedded JSON
-      const metaMatch = latin1.match(/RESUMEFORGE_METADATA:([a-zA-Z0-9%_\-\.]+)/);
-      if (metaMatch) {
+      // Use unpdf's getMeta first so PDF string escapes (e.g. \( \), quotes, !) decode losslessly
+      let embeddedSubject = '';
+      try {
+        const meta = await getMeta(uint8.slice());
+        const subj = meta?.info?.Subject || '';
+        if (typeof subj === 'string' && subj.includes('RESUMEFORGE_METADATA:')) {
+          embeddedSubject = subj;
+        }
+      } catch (metaReadErr) {
+        console.warn('getMeta read error:', metaReadErr);
+      }
+
+      let rawMetaEncoded = '';
+      if (embeddedSubject) {
+        const subjMatch = embeddedSubject.match(/RESUMEFORGE_METADATA:([^\s]+)/);
+        if (subjMatch) rawMetaEncoded = subjMatch[1];
+      }
+      if (!rawMetaEncoded) {
+        const metaMatch = latin1.match(/RESUMEFORGE_METADATA:((?:\\[()\\]|[a-zA-Z0-9%_\-\.!~*'])+)/);
+        if (metaMatch) {
+          rawMetaEncoded = metaMatch[1].replace(/\\([()\\])/g, '$1');
+        }
+      }
+
+      if (rawMetaEncoded) {
         try {
-          const decoded = JSON.parse(decodeURIComponent(metaMatch[1]));
+          const decoded = JSON.parse(decodeURIComponent(rawMetaEncoded));
           if (decoded && decoded.personal && (decoded.personal.fullName || decoded.personal.email)) {
-            setParsedData(decoded);
+            setParsedData(normalizeImportedResume(decoded));
             setProgressMsg('');
             setLoading(false);
             return;
@@ -60,7 +112,7 @@ export default function ImportPdfModal({ isOpen, onClose, onImport }) {
       // 1. Extract clickable links from PDF annotations
       let extractedLinks = [];
       try {
-        const linkRes = await extractLinks(uint8);
+        const linkRes = await extractLinks(uint8.slice());
         extractedLinks = linkRes?.links || [];
       } catch (err) {
         console.warn('Link extraction error:', err);
@@ -69,7 +121,7 @@ export default function ImportPdfModal({ isOpen, onClose, onImport }) {
       // 2. Extract text stream from PDF
       let extractedText = '';
       try {
-        const result = await extractText(uint8);
+        const result = await extractText(uint8.slice());
         extractedText = Array.isArray(result?.text) ? result.text.join('\n') : (result?.text || '');
       } catch (err) {
         console.warn('unpdf text extraction error:', err);
@@ -123,9 +175,21 @@ export default function ImportPdfModal({ isOpen, onClose, onImport }) {
         structuredResume.personal.fullName === 'Applicant Name'
       ) {
         structuredResume = parseResumeFromTextAndLinks(extractedText, extractedLinks, selectedFile.name);
+      } else {
+        structuredResume = normalizeImportedResume(structuredResume);
+        // Safety net: backfill achievements/certifications if API omitted or missed them
+        if (structuredResume.achievements.length === 0 || structuredResume.certifications.length === 0) {
+          const localParsed = parseResumeFromTextAndLinks(extractedText, extractedLinks, selectedFile.name);
+          if (structuredResume.achievements.length === 0 && localParsed.achievements.length > 0) {
+            structuredResume.achievements = localParsed.achievements;
+          }
+          if (structuredResume.certifications.length === 0 && localParsed.certifications.length > 0) {
+            structuredResume.certifications = localParsed.certifications;
+          }
+        }
       }
 
-      setParsedData(structuredResume);
+      setParsedData(normalizeImportedResume(structuredResume));
       setProgressMsg('');
     } catch (err) {
       console.error('PDF Import error:', err);
@@ -168,6 +232,8 @@ export default function ImportPdfModal({ isOpen, onClose, onImport }) {
   const eduCount = parsedData?.education?.length || 0;
   const skillCount = parsedData?.skills?.technical?.length || 0;
   const projCount = parsedData?.projects?.length || 0;
+  const achCount = parsedData?.achievements?.length || 0;
+  const certCount = parsedData?.certifications?.length || 0;
 
   return (
     <div className="modal-backdrop">
@@ -270,6 +336,14 @@ export default function ImportPdfModal({ isOpen, onClose, onImport }) {
                   <div className="parsed-stat-card">
                     <div className="parsed-stat-number">{skillCount}</div>
                     <div className="parsed-stat-label">Skills</div>
+                  </div>
+                  <div className="parsed-stat-card">
+                    <div className="parsed-stat-number">{achCount}</div>
+                    <div className="parsed-stat-label">Achievements</div>
+                  </div>
+                  <div className="parsed-stat-card">
+                    <div className="parsed-stat-number">{certCount}</div>
+                    <div className="parsed-stat-label">Certifications</div>
                   </div>
                 </div>
 

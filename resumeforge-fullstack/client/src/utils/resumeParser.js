@@ -1,3 +1,572 @@
+const ACHIEVEMENT_HEADERS = [
+  'ACHIEVEMENTS & AWARDS', 'AWARDS & ACHIEVEMENTS', 'AWARDS AND ACHIEVEMENTS',
+  'HONORS & AWARDS', 'HONORS AND AWARDS', 'AWARDS & HONORS', 'AWARDS AND HONORS',
+  'AWARDS & RECOGNITION', 'AWARDS AND RECOGNITION', 'HONORS & ACHIEVEMENTS',
+  'HONOURS & AWARDS', 'HONOURS AND AWARDS',
+  'KEY ACHIEVEMENTS', 'NOTABLE ACHIEVEMENTS', 'ACADEMIC ACHIEVEMENTS',
+  'ACHIEVEMENTS', 'ACCOMPLISHMENTS', 'AWARDS', 'HONORS', 'HONOURS',
+  'RECOGNITION', 'DISTINCTIONS'
+];
+
+const CERTIFICATION_HEADERS = [
+  'LICENSES & CERTIFICATIONS', 'LICENSES AND CERTIFICATIONS',
+  'CERTIFICATIONS & LICENSES', 'CERTIFICATIONS AND LICENSES',
+  'CERTIFICATIONS & COURSES', 'CERTIFICATIONS AND COURSES',
+  'COURSES & CERTIFICATIONS', 'COURSES AND CERTIFICATIONS',
+  'CERTIFICATES & CERTIFICATIONS', 'CERTIFICATIONS & CERTIFICATES',
+  'PROFESSIONAL CERTIFICATIONS', 'TECHNICAL CERTIFICATIONS',
+  'ONLINE CERTIFICATIONS', 'CERTIFICATIONS', 'CERTIFICATES',
+  'LICENSES', 'CREDENTIALS'
+];
+
+const COMBINED_ACH_CERT_HEADERS = [
+  'ACHIEVEMENTS & CERTIFICATIONS', 'ACHIEVEMENTS AND CERTIFICATIONS',
+  'CERTIFICATIONS & ACHIEVEMENTS', 'CERTIFICATIONS AND ACHIEVEMENTS',
+  'CERTIFICATES & ACHIEVEMENTS', 'CERTIFICATES AND ACHIEVEMENTS',
+  'AWARDS & CERTIFICATIONS', 'AWARDS AND CERTIFICATIONS',
+  'CERTIFICATIONS & AWARDS', 'CERTIFICATIONS AND AWARDS'
+];
+
+const ALL_SECTION_HEADERS = [
+  'PROFESSIONAL SUMMARY', 'PROFILE SUMMARY', 'SUMMARY', 'ABOUT ME', 'ABOUT', 'PROFILE',
+  'EDUCATION',
+  'PROFESSIONAL EXPERIENCE', 'WORK EXPERIENCE', 'EXPERIENCE', 'EMPLOYMENT',
+  'TECHNICAL PROJECTS', 'ACADEMIC PROJECTS', 'FEATURED PROJECTS', 'KEY PROJECTS', 'PROJECTS',
+  'TECHNICAL SKILLS', 'SKILLS & STACK', 'AREAS OF EXPERTISE', 'SKILLS',
+  ...COMBINED_ACH_CERT_HEADERS,
+  ...ACHIEVEMENT_HEADERS,
+  ...CERTIFICATION_HEADERS
+].sort((a, b) => b.length - a.length);
+
+const CREDENTIAL_DOMAIN_RE = /credly\.com|coursera\.org|udemy\.com|ude\.my|edx\.org|credential\.net|accredible\.com|badgr\.com|youracclaim\.com|cloudskillsboost\.google|skills\.google|learn\.microsoft\.com|aws\.amazon\.com\/verification|hackerrank\.com\/certificates|freecodecamp\.org\/certification|theforage\.com|datacamp\.com|udacity\.com|pluralsight\.com|kaggle\.com\/learn\/certification|nptel|linkedin\.com\/learning|verify\.|certificate|credential|badge/i;
+const PROOF_DOMAIN_RE = /drive\.google\.com|docs\.google\.com|dropbox\.com|unstop\.com|devpost\.com|devfolio\.co|hackerrank\.com|leetcode\.com|codechef\.com|codeforces\.com|kaggle\.com|ieee\.org|arxiv\.org|linkedin\.com\/posts|award|proof|certificate|credential|badge/i;
+const NON_PORTFOLIO_RE = /linkedin\.com|github\.com|resumeforge|drive\.google\.com|docs\.google\.com|dropbox\.com|unstop\.com|devpost\.com|devfolio\.co|^mailto:|^tel:/i;
+const CERT_HINT_RE = /\b(certif(?:ied|ication|icate)|license|credential|specialization|nanodegree|coursera|udemy|edx|credly|nptel|aws|amazon web services|azure|microsoft|gcp|google cloud|oracle|cisco|comptia|meta|ibm|infosys|tcs|forage|datacamp|udacity|pluralsight|red hat|salesforce|nvidia|mongodb|docker|linux foundation|cncf|hashicorp|postman|atlassian|hubspot|adobe|sap|freecodecamp|hackerrank|deeplearning\.ai)\b/i;
+const KNOWN_ISSUERS_RE = /\b(coursera|udemy|edx|aws|amazon web services|amazon|google cloud|google|microsoft|meta|ibm|oracle|cisco|comptia|nptel|deeplearning\.ai|linkedin(?: learning)?|hackerrank|freecodecamp|infosys|tcs|forage|datacamp|udacity|pluralsight|red hat|salesforce|nvidia|mongodb|docker|linux foundation|cncf|hashicorp|postman|atlassian|hubspot|adobe|sap|kaggle|stanford|harvard|mit|ibm skillsbuild|great learning|simplilearn|codecademy|scrimba|upgrad|sololearn|cisco networking academy|swayam)\b/i;
+
+const DATE_TOKEN_SRC = '(?:(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\\.?\\s+(?:19|20)\\d{2}|(?:19|20)\\d{2}-\\d{2}(?:-\\d{2})?|(?:0?[1-9]|1[0-2])/(?:19|20)\\d{2}|(?:19|20)\\d{2})';
+const DATE_RANGE_SRC = `${DATE_TOKEN_SRC}(?:\\s*[–—-]\\s*(?:${DATE_TOKEN_SRC}|Present|Current)|\\s+to\\s+(?:${DATE_TOKEN_SRC}|Present|Current))?`;
+const FULL_DATE_LINE_RE = new RegExp(`^(?:(?:Issued|Earned|Date|Awarded|Completed)(?:\\s+on)?\\s*:?\\s*)?\\(?(${DATE_RANGE_SRC})\\)?(?:\\s*(?:Expires|Valid\\s*(?:until|thru))\\s*:?\\s*${DATE_TOKEN_SRC})?$`, 'i');
+const TRAILING_DATE_RE = new RegExp(`(?:\\s*[(\\[|–—-]\\s*|\\s+)(?:(?:Issued|Earned|Awarded|Completed)(?:\\s+on)?\\s*:?\\s*)?(${DATE_RANGE_SRC})\\s*[)\\]]?$`, 'i');
+const GLUED_YEAR_RE = /^(.+?[a-z]{2,})((?:19|20)\d{2}(?:-\d{2}(?:-\d{2})?)?)$/;
+const ANY_DATE_RE = new RegExp(`\\b(${DATE_RANGE_SRC})\\b`, 'i');
+const URL_RE = /https?:\/\/[^\s)>,;]+/gi;
+const ACH_LINK_MARKER_RE = /(?:^|\s)(?:view\s*proof|proof|view\s*certificate|certificate|view\s*link|drive\s*link|view|link)\.?$/i;
+const CERT_LINK_MARKER_RE = /(?:^|\s)(?:view\s*credential|credential|verify\s*credential|verify|view\s*certificate|certificate|view\s*badge|badge|view\s*link|view|link)\.?$/i;
+const CRED_ID_LINE_RE = /^(?:credential|certificate|license|verify|badge)\s*(?:id|no\.?|number|#)\s*:?\s*\S*/i;
+const EXPIRY_ONLY_LINE_RE = /^(?:expires|expiration|valid\s*(?:until|thru|through))\b/i;
+const BULLET_PREFIX_RE = /^(?:[•*▪▸◦●‣·–—\-]\s+|\s*[•*▪▸◦●‣]\s*)/;
+const ACH_DESC_VERB_RE = /^(?:won|achieved|awarded|ranked|secured|placed|finished|built|developed|engineered|created|designed|led|published|presented|solved|selected|recognized|earned|received|completed|qualified|reached|competed|top\s+\d|first|second|third|1st|2nd|3rd|finalist|winner|runner)/i;
+const GENERIC_LINK_WORDS = new Set(['certified', 'certificate', 'certification', 'award', 'awards', 'winner', 'place', 'with', 'from', 'that', 'this', 'https', 'http', 'view', 'file', 'drive', 'google', 'docs', 'proof', 'credential', 'online', 'course', 'professional', 'technical', 'associate', 'foundation', 'fundamentals']);
+
+function extractInlineUrl(line) {
+  let url = '';
+  const cleaned = line.replace(URL_RE, (match) => {
+    const trimmed = match.replace(/[.,;:]+$/, '');
+    if (!url) url = trimmed;
+    return ' ';
+  }).replace(/\s{2,}/g, ' ').trim();
+  return { text: cleaned, url };
+}
+
+function stripTrailingMarker(text, markerRe) {
+  const trimmed = text.trim();
+  if (markerRe.test(trimmed)) {
+    return {
+      text: trimmed.replace(markerRe, '').replace(/[\s|–—:-]+$/, '').trim(),
+      hasMarker: true
+    };
+  }
+  return { text: trimmed, hasMarker: false };
+}
+
+function extractDateFromText(text, stripFromEnd = true) {
+  const trimmed = text.trim();
+  const fullMatch = trimmed.match(FULL_DATE_LINE_RE);
+  if (fullMatch) {
+    return { text: '', date: fullMatch[1].trim(), isDateOnly: true };
+  }
+  const trailingMatch = trimmed.match(TRAILING_DATE_RE);
+  if (trailingMatch) {
+    return {
+      text: stripFromEnd ? trimmed.slice(0, trailingMatch.index).replace(/[\s,|–—:-]+$/, '').trim() : trimmed,
+      date: trailingMatch[1].trim(),
+      isDateOnly: false
+    };
+  }
+  const gluedMatch = trimmed.match(GLUED_YEAR_RE);
+  if (gluedMatch) {
+    return {
+      text: stripFromEnd ? gluedMatch[1].trim() : trimmed,
+      date: gluedMatch[2].trim(),
+      isDateOnly: false
+    };
+  }
+  const anyMatch = trimmed.match(ANY_DATE_RE);
+  if (anyMatch) {
+    return { text: trimmed, date: anyMatch[1].trim(), isDateOnly: false };
+  }
+  return { text: trimmed, date: '', isDateOnly: false };
+}
+
+function canonicalSectionKey(matchedHeader) {
+  if (COMBINED_ACH_CERT_HEADERS.includes(matchedHeader)) return 'ACHIEVEMENTS_AND_CERTIFICATIONS';
+  if (ACHIEVEMENT_HEADERS.includes(matchedHeader)) return 'ACHIEVEMENTS';
+  if (CERTIFICATION_HEADERS.includes(matchedHeader)) return 'CERTIFICATIONS';
+  if (['PROFILE SUMMARY', 'PROFESSIONAL SUMMARY', 'SUMMARY', 'ABOUT ME', 'ABOUT', 'PROFILE'].includes(matchedHeader)) return 'SUMMARY';
+  if (['PROFESSIONAL EXPERIENCE', 'WORK EXPERIENCE', 'EXPERIENCE', 'EMPLOYMENT'].includes(matchedHeader)) return 'EXPERIENCE';
+  if (['TECHNICAL PROJECTS', 'ACADEMIC PROJECTS', 'FEATURED PROJECTS', 'KEY PROJECTS', 'PROJECTS'].includes(matchedHeader)) return 'PROJECTS';
+  if (['TECHNICAL SKILLS', 'SKILLS & STACK', 'AREAS OF EXPERTISE', 'SKILLS'].includes(matchedHeader)) return 'SKILLS';
+  return matchedHeader;
+}
+
+function matchSectionHeader(line) {
+  const cleaned = line.trim().replace(/^[\s•*▪▸◦●‣·–—\-]+/, '').trim();
+  const upper = cleaned.toUpperCase();
+  for (const header of ALL_SECTION_HEADERS) {
+    if (upper === header) return { key: canonicalSectionKey(header), rest: '' };
+    if (upper.startsWith(header + ':') || upper.startsWith(header + ' :')) {
+      const colonIdx = cleaned.indexOf(':');
+      return { key: canonicalSectionKey(header), rest: cleaned.slice(colonIdx + 1).trim() };
+    }
+    const stripped = upper.replace(/[:\s]+$/, '').replace(/[^\w\s&+/\-]/g, '').trim();
+    if (stripped === header) return { key: canonicalSectionKey(header), rest: '' };
+  }
+  return null;
+}
+
+function parseSingleAchievementLine(rawLine, idNum) {
+  const { text: noUrl, url } = extractInlineUrl(rawLine);
+  const { text: noMarker, hasMarker } = stripTrailingMarker(noUrl, ACH_LINK_MARKER_RE);
+  if (!noMarker) return null;
+
+  let title = '';
+  let description = '';
+  let date = '';
+
+  const sepMatch = noMarker.match(/^(.{3,90}?)(?:\s*:\s+|\s+[–—-]\s+|\s*\|\s*)(.+)$/);
+  if (sepMatch) {
+    const left = sepMatch[1].trim();
+    const right = sepMatch[2].trim();
+    if (FULL_DATE_LINE_RE.test(right)) {
+      title = left;
+      date = right.match(FULL_DATE_LINE_RE)[1].trim();
+    } else if (FULL_DATE_LINE_RE.test(left)) {
+      date = left.match(FULL_DATE_LINE_RE)[1].trim();
+      title = right;
+    } else {
+      const leftDate = extractDateFromText(left, false);
+      const rightDate = extractDateFromText(right, false);
+      title = left;
+      description = right;
+      date = rightDate.date || leftDate.date || '';
+    }
+  } else {
+    const dRes = extractDateFromText(noMarker, true);
+    title = dRes.text || noMarker;
+    date = dRes.date;
+  }
+
+  if (!title && !description) return null;
+  return {
+    id: `ach-${idNum}`,
+    title: title || description,
+    description,
+    date,
+    link: url,
+    _wantsLink: hasMarker && !url
+  };
+}
+
+function parseAchievements(lines = []) {
+  const items = [];
+  let current = null;
+
+  const flush = () => {
+    if (current && (current.title || current.description)) {
+      items.push(current);
+    }
+    current = null;
+  };
+
+  for (const raw of lines) {
+    const trimmed = raw.trim();
+    if (!trimmed) continue;
+
+    const isBullet = BULLET_PREFIX_RE.test(trimmed);
+    const body = isBullet ? trimmed.replace(BULLET_PREFIX_RE, '').trim() : trimmed;
+    if (!body) continue;
+
+    const { text: noUrl, url } = extractInlineUrl(body);
+    const { text: noMarker, hasMarker } = stripTrailingMarker(noUrl, ACH_LINK_MARKER_RE);
+
+    // Pure URL / marker line attaches to the current achievement
+    if (!noMarker) {
+      if (current) {
+        if (url && !current.link) current.link = url;
+        if (hasMarker && !current.link) current._wantsLink = true;
+      }
+      continue;
+    }
+
+    // Pure date line (or "2024 View Proof") attaches to the current achievement
+    const dateOnlyCheck = extractDateFromText(noMarker, true);
+    if (dateOnlyCheck.isDateOnly && current) {
+      if (!current.date) current.date = dateOnlyCheck.date;
+      if (url && !current.link) current.link = url;
+      if (hasMarker && !current.link) current._wantsLink = true;
+      continue;
+    }
+
+    if (isBullet) {
+      flush();
+      const parsed = parseSingleAchievementLine(body, items.length + 1);
+      if (parsed) current = parsed;
+      continue;
+    }
+
+    const hasSeparator = /^(.{3,90}?)(?:\s*:\s+|\s+[–—-]\s+|\s*\|\s*)(.+)$/.test(noMarker);
+    const hasTrailingDate = TRAILING_DATE_RE.test(noMarker) || GLUED_YEAR_RE.test(noMarker);
+    const wordCount = noMarker.split(/\s+/).length;
+    const looksLikeDescription =
+      noMarker.endsWith('.') ||
+      wordCount > 8 ||
+      ACH_DESC_VERB_RE.test(noMarker) ||
+      /^[a-z]/.test(noMarker);
+
+    if (!current) {
+      current = parseSingleAchievementLine(body, items.length + 1);
+    } else if (hasSeparator && !current.description) {
+      flush();
+      current = parseSingleAchievementLine(body, items.length + 1);
+    } else if (hasTrailingDate && (current.date || current.description || current._wantsLink || current.link)) {
+      flush();
+      current = parseSingleAchievementLine(body, items.length + 1);
+    } else if (current._wantsLink || current.link) {
+      flush();
+      current = parseSingleAchievementLine(body, items.length + 1);
+    } else if (looksLikeDescription || (current.description && !hasTrailingDate && !hasSeparator)) {
+      current.description = current.description ? `${current.description} ${noMarker}` : noMarker;
+      if (url && !current.link) current.link = url;
+      if (hasMarker && !current.link) current._wantsLink = true;
+      if (!current.date && dateOnlyCheck.date) current.date = dateOnlyCheck.date;
+    } else if (current.description) {
+      flush();
+      current = parseSingleAchievementLine(body, items.length + 1);
+    } else {
+      // Short ambiguous line right after a title (e.g. a 1-line description without a period)
+      if (current.date && !hasTrailingDate) {
+        current.description = noMarker;
+        if (url && !current.link) current.link = url;
+        if (hasMarker && !current.link) current._wantsLink = true;
+      } else {
+        flush();
+        current = parseSingleAchievementLine(body, items.length + 1);
+      }
+    }
+  }
+  flush();
+
+  return items.map((item, idx) => ({ ...item, id: `ach-${idx + 1}` }));
+}
+
+function parseSingleCertificationLine(rawLine, idNum) {
+  const { text: noUrl, url } = extractInlineUrl(rawLine);
+  const { text: noMarker, hasMarker } = stripTrailingMarker(noUrl, CERT_LINK_MARKER_RE);
+  if (!noMarker || CRED_ID_LINE_RE.test(noMarker) || EXPIRY_ONLY_LINE_RE.test(noMarker)) return null;
+
+  let working = noMarker;
+  let name = '';
+  let issuer = '';
+  let date = '';
+
+  // Handle "Name (Issuer, Date)" trailing parenthetical
+  const parenIssuerDate = working.match(/^(.+?)\s*\(([^()]+),\s*([^()]+)\)\s*$/);
+  if (parenIssuerDate) {
+    const insideDate = extractDateFromText(parenIssuerDate[3], true);
+    if (insideDate.isDateOnly) {
+      name = parenIssuerDate[1].trim();
+      issuer = parenIssuerDate[2].trim();
+      date = insideDate.date;
+    }
+  }
+
+  if (!name) {
+    // Handle pipe-separated: "Name | Issuer | Date"
+    if (working.includes('|')) {
+      const parts = working.split('|').map((p) => p.trim()).filter(Boolean);
+      name = parts[0] || '';
+      for (let i = 1; i < parts.length; i++) {
+        const part = parts[i];
+        const dRes = extractDateFromText(part, true);
+        if (dRes.isDateOnly) {
+          if (!date) date = dRes.date;
+        } else if (CRED_ID_LINE_RE.test(part) || EXPIRY_ONLY_LINE_RE.test(part)) {
+          continue;
+        } else if (!issuer) {
+          issuer = dRes.text || part;
+          if (!date && dRes.date) date = dRes.date;
+        } else if (!date && dRes.date) {
+          date = dRes.date;
+        }
+      }
+    } else if (/\s+[–—-]\s+/.test(working) || /[–—]/.test(working)) {
+      const parts = working.split(/\s+[–—-]\s+|\s*[–—]\s*/).map((p) => p.trim()).filter(Boolean);
+      name = parts[0] || '';
+      for (let i = 1; i < parts.length; i++) {
+        const part = parts[i].replace(/^issued\s+by\s+/i, '').trim();
+        const dRes = extractDateFromText(part, true);
+        if (dRes.isDateOnly) {
+          if (!date) date = dRes.date;
+        } else if (CRED_ID_LINE_RE.test(part) || EXPIRY_ONLY_LINE_RE.test(part)) {
+          continue;
+        } else if (!issuer) {
+          issuer = dRes.text || part;
+          if (!date && dRes.date) date = dRes.date;
+        } else if (!date && dRes.date) {
+          date = dRes.date;
+        }
+      }
+    } else if (/\s+(?:by|from)\s+/i.test(working)) {
+      const byParts = working.split(/\s+(?:by|from)\s+/i);
+      name = byParts[0].trim();
+      const rest = byParts.slice(1).join(' ').trim();
+      const dRes = extractDateFromText(rest, true);
+      issuer = dRes.text;
+      date = dRes.date;
+    } else {
+      const dRes = extractDateFromText(working, true);
+      working = dRes.text || working;
+      date = dRes.date;
+      const commaParts = working.split(',').map((p) => p.trim()).filter(Boolean);
+      if (commaParts.length >= 2 && KNOWN_ISSUERS_RE.test(commaParts[commaParts.length - 1])) {
+        issuer = commaParts.pop();
+        name = commaParts.join(', ');
+      } else {
+        name = working;
+      }
+    }
+  }
+
+  // Strip trailing date left attached to name if issuer came separately
+  if (!date) {
+    const nd = extractDateFromText(name, true);
+    if (nd.date && nd.text) {
+      name = nd.text;
+      date = nd.date;
+    }
+  }
+
+  if (!name) return null;
+  return {
+    id: `cert-${idNum}`,
+    name: name.replace(/[\s|–—:-]+$/, '').trim(),
+    issuer: issuer.replace(/^issued\s+by\s+/i, '').replace(/[\s|–—:-]+$/, '').trim(),
+    date,
+    link: url,
+    _wantsLink: hasMarker && !url
+  };
+}
+
+function parseCertifications(lines = []) {
+  const items = [];
+  let current = null;
+
+  const flush = () => {
+    if (current && current.name) {
+      items.push(current);
+    }
+    current = null;
+  };
+
+  for (const raw of lines) {
+    const trimmed = raw.trim();
+    if (!trimmed) continue;
+
+    const isBullet = BULLET_PREFIX_RE.test(trimmed);
+    const body = isBullet ? trimmed.replace(BULLET_PREFIX_RE, '').trim() : trimmed;
+    if (!body) continue;
+
+    const { text: noUrl, url } = extractInlineUrl(body);
+    const { text: noMarker, hasMarker } = stripTrailingMarker(noUrl, CERT_LINK_MARKER_RE);
+
+    if (!noMarker) {
+      if (current) {
+        if (url && !current.link) current.link = url;
+        if (hasMarker && !current.link) current._wantsLink = true;
+      }
+      continue;
+    }
+
+    if (CRED_ID_LINE_RE.test(noMarker) || EXPIRY_ONLY_LINE_RE.test(noMarker)) {
+      continue;
+    }
+
+    const dateCheck = extractDateFromText(noMarker, true);
+    if (dateCheck.isDateOnly && current) {
+      if (!current.date) current.date = dateCheck.date;
+      if (url && !current.link) current.link = url;
+      if (hasMarker && !current.link) current._wantsLink = true;
+      continue;
+    }
+
+    if (isBullet) {
+      flush();
+      const parsed = parseSingleCertificationLine(body, items.length + 1);
+      if (parsed) current = parsed;
+      continue;
+    }
+
+    const issuedByMatch = noMarker.match(/^issued\s+by\s+(.+)$/i);
+    if (issuedByMatch && current && !current.issuer) {
+      const dRes = extractDateFromText(issuedByMatch[1].trim(), true);
+      current.issuer = dRes.text || issuedByMatch[1].trim();
+      if (!current.date && dRes.date) current.date = dRes.date;
+      if (url && !current.link) current.link = url;
+      if (hasMarker && !current.link) current._wantsLink = true;
+      continue;
+    }
+
+    const hasInlineSep = noMarker.includes('|') || /\s+[–—-]\s+/.test(noMarker) || /[–—]/.test(noMarker) || /\s+(?:by|from)\s+/i.test(noMarker);
+    const wordCount = noMarker.split(/\s+/).length;
+    const looksLikeCertName = /\b(certif(?:ied|ication|icate)|specialization|nanodegree|license|bootcamp|course|fundamentals|associate|architect|practitioner|developer|engineer|analyst)\b/i.test(noMarker);
+    const looksLikeIssuerLine =
+      KNOWN_ISSUERS_RE.test(noMarker) &&
+      !looksLikeCertName &&
+      !hasInlineSep &&
+      wordCount <= 6;
+
+    if (!current) {
+      current = parseSingleCertificationLine(body, items.length + 1);
+    } else if (!current.issuer && !hasInlineSep && !dateCheck.date && (looksLikeIssuerLine || (wordCount <= 5 && !looksLikeCertName))) {
+      current.issuer = noMarker;
+      if (url && !current.link) current.link = url;
+      if (hasMarker && !current.link) current._wantsLink = true;
+    } else if (!current.issuer && !hasInlineSep && dateCheck.date && looksLikeIssuerLine) {
+      current.issuer = dateCheck.text;
+      if (!current.date) current.date = dateCheck.date;
+      if (url && !current.link) current.link = url;
+      if (hasMarker && !current.link) current._wantsLink = true;
+    } else {
+      flush();
+      current = parseSingleCertificationLine(body, items.length + 1);
+    }
+  }
+  flush();
+
+  return items.map((item, idx) => ({ ...item, id: `cert-${idx + 1}` }));
+}
+
+function linkMatchesKeywords(url, text) {
+  if (!url || !text) return false;
+  const lowerUrl = url.toLowerCase();
+  const tokens = text
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((t) => t.length >= 4 && !GENERIC_LINK_WORDS.has(t));
+  return tokens.some((tok) => lowerUrl.includes(tok));
+}
+
+function associateAchAndCertLinks(achievements, certifications, extractedLinks, usedLinks) {
+  const available = () => extractedLinks.filter((l) => l && !usedLinks.has(l) && !/^mailto:|^tel:/i.test(l));
+
+  // Track any inline URLs already extracted
+  for (const a of achievements) if (a.link) usedLinks.add(a.link);
+  for (const c of certifications) if (c.link) usedLinks.add(c.link);
+
+  // 1. Keyword match for certifications
+  for (const cert of certifications) {
+    if (cert.link) continue;
+    const match = available().find((l) => linkMatchesKeywords(l, `${cert.name} ${cert.issuer}`));
+    if (match) {
+      cert.link = match;
+      usedLinks.add(match);
+    }
+  }
+
+  // 2. Keyword match for achievements
+  for (const ach of achievements) {
+    if (ach.link) continue;
+    const match = available().find((l) => linkMatchesKeywords(l, ach.title));
+    if (match) {
+      ach.link = match;
+      usedLinks.add(match);
+    }
+  }
+
+  // 3. Assign remaining credential-domain links to certifications requesting a link
+  for (const cert of certifications) {
+    if (cert.link || !cert._wantsLink) continue;
+    const match = available().find((l) => CREDENTIAL_DOMAIN_RE.test(l)) || available().find((l) => /drive\.google\.com|docs\.google\.com/i.test(l));
+    if (match) {
+      cert.link = match;
+      usedLinks.add(match);
+    }
+  }
+
+  // 4. Assign remaining proof-domain links to achievements requesting a link
+  for (const ach of achievements) {
+    if (ach.link || !ach._wantsLink) continue;
+    const match = available().find((l) => PROOF_DOMAIN_RE.test(l)) || available()[0];
+    if (match) {
+      ach.link = match;
+      usedLinks.add(match);
+    }
+  }
+
+  // 5. Fallback for explicit domain links even without a "View" text marker
+  for (const cert of certifications) {
+    if (cert.link) continue;
+    const match = available().find((l) => CREDENTIAL_DOMAIN_RE.test(l));
+    if (match) {
+      cert.link = match;
+      usedLinks.add(match);
+    }
+  }
+  for (const ach of achievements) {
+    if (ach.link) continue;
+    const match = available().find((l) => PROOF_DOMAIN_RE.test(l) && !CREDENTIAL_DOMAIN_RE.test(l));
+    if (match) {
+      ach.link = match;
+      usedLinks.add(match);
+    }
+  }
+
+  return {
+    achievements: achievements.map(({ _wantsLink, ...rest }) => rest),
+    certifications: certifications.map(({ _wantsLink, ...rest }) => rest)
+  };
+}
+
+function parseCombinedAchAndCert(lines = []) {
+  const achLines = [];
+  const certLines = [];
+  let lastTarget = 'ach';
+
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (!trimmed) continue;
+    const isBullet = BULLET_PREFIX_RE.test(trimmed);
+    const { text: noUrl } = extractInlineUrl(trimmed.replace(BULLET_PREFIX_RE, '').trim());
+    const isPureMeta = !noUrl || FULL_DATE_LINE_RE.test(noUrl) || ACH_LINK_MARKER_RE.test(noUrl) || CERT_LINK_MARKER_RE.test(noUrl);
+    if (!isBullet && isPureMeta && (achLines.length > 0 || certLines.length > 0)) {
+      if (lastTarget === 'cert') certLines.push(trimmed);
+      else achLines.push(trimmed);
+    } else if (CERT_HINT_RE.test(trimmed)) {
+      certLines.push(trimmed);
+      lastTarget = 'cert';
+    } else {
+      achLines.push(trimmed);
+      lastTarget = 'ach';
+    }
+  }
+
+  return {
+    achievements: parseAchievements(achLines),
+    certifications: parseCertifications(certLines)
+  };
+}
+
 /**
  * Advanced resume parser that extracts and structures resume text and hyperlinks
  * into the ResumeForge state schema.
@@ -13,10 +582,10 @@ export function parseResumeFromTextAndLinks(text = '', extractedLinks = [], file
   // 1. Extract contact links
   const linkedin = extractedLinks.find((l) => /linkedin\.com\/in\//i.test(l)) || '';
   const github = extractedLinks.find((l) => /github\.com\/[^\/]+$/i.test(l)) || '';
-  const portfolio = extractedLinks.find((l) => !/linkedin\.com/i.test(l) && !/github\.com/i.test(l) && !/resumeforge/i.test(l) && /vercel\.app|netlify\.app|\.dev|\.me|\.io|\.com/i.test(l)) || '';
+  const portfolio = extractedLinks.find((l) => !NON_PORTFOLIO_RE.test(l) && !CREDENTIAL_DOMAIN_RE.test(l) && /vercel\.app|netlify\.app|\.dev|\.me|\.io|\.com/i.test(l)) || '';
 
-  // Other links are project links
-  const projectLinks = extractedLinks.filter((l) => l !== linkedin && l !== github && l !== portfolio);
+  // Other links are project links (exclude obvious credential/proof domains so they stay available for achievements & certifications)
+  const projectLinks = extractedLinks.filter((l) => l !== linkedin && l !== github && l !== portfolio && !CREDENTIAL_DOMAIN_RE.test(l) && !/drive\.google\.com|docs\.google\.com|dropbox\.com|unstop\.com|devpost\.com|devfolio\.co|^mailto:|^tel:/i.test(l));
 
   // 2. Email Address
   const emailMatch = text.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/);
@@ -65,31 +634,23 @@ export function parseResumeFromTextAndLinks(text = '', extractedLinks = [], file
   if (titleMatch) title = titleMatch[1].trim();
 
   // 7. Section Splitting
-  const sectionKeywords = [
-    'PROFESSIONAL SUMMARY', 'SUMMARY', 'ABOUT ME', 'PROFILE',
-    'EDUCATION',
-    'PROFESSIONAL EXPERIENCE', 'EXPERIENCE', 'WORK EXPERIENCE', 'EMPLOYMENT',
-    'TECHNICAL PROJECTS', 'PROJECTS', 'ACADEMIC PROJECTS',
-    'TECHNICAL SKILLS', 'SKILLS', 'AREAS OF EXPERTISE'
-  ];
-
   const sections = {};
   let currentSec = 'HEADER';
   sections[currentSec] = [];
 
   for (const line of rawLines) {
-    const upper = line.toUpperCase().trim();
-    const matchedSec = sectionKeywords.find((k) => upper === k || upper.startsWith(k + ':') || upper.startsWith(k + ' :'));
-    if (matchedSec) {
-      currentSec = matchedSec;
-      sections[currentSec] = [];
+    const matched = matchSectionHeader(line);
+    if (matched) {
+      currentSec = matched.key;
+      if (!sections[currentSec]) sections[currentSec] = [];
+      if (matched.rest) sections[currentSec].push(matched.rest);
     } else {
       sections[currentSec].push(line);
     }
   }
 
   // 8. Summary
-  const summaryLines = sections['PROFESSIONAL SUMMARY'] || sections['SUMMARY'] || sections['ABOUT ME'] || sections['PROFILE'] || [];
+  const summaryLines = sections['SUMMARY'] || [];
   const summary = summaryLines.join(' ').trim();
 
   // 9. Education
@@ -125,7 +686,7 @@ export function parseResumeFromTextAndLinks(text = '', extractedLinks = [], file
   ];
 
   // 10. Experience
-  const expLines = sections['PROFESSIONAL EXPERIENCE'] || sections['EXPERIENCE'] || sections['WORK EXPERIENCE'] || sections['EMPLOYMENT'] || [];
+  const expLines = sections['EXPERIENCE'] || [];
   let expCompany = '';
   let expRole = '';
   let expDates = '';
@@ -164,7 +725,7 @@ export function parseResumeFromTextAndLinks(text = '', extractedLinks = [], file
   ];
 
   // 11. Projects
-  const projLines = sections['TECHNICAL PROJECTS'] || sections['PROJECTS'] || sections['ACADEMIC PROJECTS'] || [];
+  const projLines = sections['PROJECTS'] || [];
   const projects = [];
   let currentProj = null;
 
@@ -255,7 +816,7 @@ export function parseResumeFromTextAndLinks(text = '', extractedLinks = [], file
   });
 
   // 12. Skills
-  const skillLines = sections['TECHNICAL SKILLS'] || sections['SKILLS'] || sections['AREAS OF EXPERTISE'] || [];
+  const skillLines = sections['SKILLS'] || [];
   let technical = [];
   let tools = [];
   let soft = [];
@@ -283,6 +844,25 @@ export function parseResumeFromTextAndLinks(text = '', extractedLinks = [], file
     soft = ['Technical Leadership', 'Problem Solving'];
   }
 
+  // 13. Achievements & Certifications
+  const combinedParsed = parseCombinedAchAndCert(sections['ACHIEVEMENTS_AND_CERTIFICATIONS'] || []);
+  const rawAchievements = [
+    ...parseAchievements(sections['ACHIEVEMENTS'] || []),
+    ...combinedParsed.achievements
+  ].map((item, idx) => ({ ...item, id: `ach-${idx + 1}` }));
+  const rawCertifications = [
+    ...parseCertifications(sections['CERTIFICATIONS'] || []),
+    ...combinedParsed.certifications
+  ].map((item, idx) => ({ ...item, id: `cert-${idx + 1}` }));
+
+  const usedLinks = new Set([linkedin, github, portfolio, ...projects.map((p) => p.link)].filter(Boolean));
+  const { achievements, certifications } = associateAchAndCertLinks(
+    rawAchievements,
+    rawCertifications,
+    extractedLinks,
+    usedLinks
+  );
+
   return {
     meta: { template: 'modern', lastUpdated: new Date().toISOString() },
     personal: {
@@ -299,6 +879,8 @@ export function parseResumeFromTextAndLinks(text = '', extractedLinks = [], file
     education,
     experience,
     projects,
-    skills: { technical, tools, soft }
+    skills: { technical, tools, soft },
+    achievements,
+    certifications
   };
 }
