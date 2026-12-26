@@ -14,52 +14,52 @@ export default function FormSteps({ currentStep, resumeData, updateSection, rese
       <div className="form-step-content fade-in">
         <div className="step-header-bar">
           <div>
-            <h3>Personal Information</h3>
-            <p className="step-subtitle">Your contact details and headline summary.</p>
+            <h3>Personal details</h3>
+            <p className="step-subtitle">Add your name and an email or phone number</p>
           </div>
           <button type="button" className="btn-reset" onClick={() => resetSection('personal')}>
-            <RotateCcw size={14} /> Reset Step
+            <RotateCcw size={14} /> Reset
           </button>
         </div>
 
         <div className="form-grid-2">
           <div className="form-group">
-            <label className="field-label">Full Name</label>
-            <input type="text" className="form-input" value={personal.fullName || ''} onChange={(e) => handleChange('fullName', e.target.value)} />
+            <label className="field-label" htmlFor="personal-1">Full name</label>
+            <input id="personal-1" type="text" className="form-input" value={personal.fullName || ''} onChange={(e) => handleChange('fullName', e.target.value)} />
           </div>
           <div className="form-group">
-            <label className="field-label">Professional Title</label>
-            <input type="text" className="form-input" value={personal.title || ''} onChange={(e) => handleChange('title', e.target.value)} />
+            <label className="field-label" htmlFor="personal-2">Professional title</label>
+            <input id="personal-2" type="text" className="form-input" value={personal.title || ''} onChange={(e) => handleChange('title', e.target.value)} />
           </div>
           <div className="form-group">
-            <label className="field-label">Email Address</label>
-            <input type="email" className="form-input" value={personal.email || ''} onChange={(e) => handleChange('email', e.target.value)} />
+            <label className="field-label" htmlFor="personal-3">Email address</label>
+            <input id="personal-3" type="email" className="form-input" value={personal.email || ''} onChange={(e) => handleChange('email', e.target.value)} />
           </div>
           <div className="form-group">
-            <label className="field-label">Phone Number</label>
-            <input type="tel" className="form-input" value={personal.phone || ''} onChange={(e) => handleChange('phone', e.target.value)} />
+            <label className="field-label" htmlFor="personal-4">Phone number</label>
+            <input id="personal-4" type="tel" className="form-input" value={personal.phone || ''} onChange={(e) => handleChange('phone', e.target.value)} />
           </div>
           <div className="form-group">
-            <label className="field-label">Location</label>
-            <input type="text" className="form-input" value={personal.location || ''} onChange={(e) => handleChange('location', e.target.value)} />
+            <label className="field-label" htmlFor="personal-5">Location</label>
+            <input id="personal-5" type="text" className="form-input" value={personal.location || ''} onChange={(e) => handleChange('location', e.target.value)} />
           </div>
           <div className="form-group">
-            <label className="field-label">LinkedIn URL</label>
-            <input type="text" className="form-input" placeholder="linkedin.com/in/username" value={personal.linkedin || ''} onChange={(e) => handleChange('linkedin', e.target.value)} />
+            <label className="field-label" htmlFor="personal-6">LinkedIn URL</label>
+            <input id="personal-6" type="text" className="form-input" placeholder="linkedin.com/in/username" value={personal.linkedin || ''} onChange={(e) => handleChange('linkedin', e.target.value)} />
           </div>
           <div className="form-group">
-            <label className="field-label">GitHub URL</label>
-            <input type="text" className="form-input" placeholder="github.com/username" value={personal.github || ''} onChange={(e) => handleChange('github', e.target.value)} />
+            <label className="field-label" htmlFor="personal-7">GitHub URL</label>
+            <input id="personal-7" type="text" className="form-input" placeholder="github.com/username" value={personal.github || ''} onChange={(e) => handleChange('github', e.target.value)} />
           </div>
           <div className="form-group">
-            <label className="field-label">Portfolio Link</label>
-            <input type="text" className="form-input" placeholder="yourportfolio.dev" value={personal.portfolio || ''} onChange={(e) => handleChange('portfolio', e.target.value)} />
+            <label className="field-label" htmlFor="personal-8">Portfolio link</label>
+            <input id="personal-8" type="text" className="form-input" placeholder="yourportfolio.dev" value={personal.portfolio || ''} onChange={(e) => handleChange('portfolio', e.target.value)} />
           </div>
         </div>
 
         <div className="form-group">
-          <label className="field-label">Professional Summary</label>
-          <textarea rows={4} className="form-input" value={personal.summary || ''} onChange={(e) => handleChange('summary', e.target.value)} />
+          <label className="field-label" htmlFor="personal-9">Professional summary</label>
+          <textarea id="personal-9" rows={4} className="form-input" value={personal.summary || ''} onChange={(e) => handleChange('summary', e.target.value)} />
         </div>
       </div>
     );
@@ -80,43 +80,43 @@ export default function FormSteps({ currentStep, resumeData, updateSection, rese
         <div className="step-header-bar">
           <div>
             <h3>Education</h3>
-            <p className="step-subtitle">Academic degrees, universities, and CGPA/grades.</p>
+            <p className="step-subtitle">List your most recent qualification first</p>
           </div>
           <button type="button" className="btn-reset" onClick={() => resetSection('education')}>
-            <RotateCcw size={14} /> Reset Step
+            <RotateCcw size={14} /> Reset
           </button>
         </div>
         {education.map((edu, idx) => (
           <div key={edu.id} className="repeater-card">
             <div className="repeater-card-header">
               <span>Education #{idx + 1}</span>
-              <button type="button" className="btn-icon-danger" onClick={() => removeEdu(idx)}><Trash2 size={15} /></button>
+              <button type="button" aria-label={`Remove entry ${idx + 1}`} className="btn-icon-danger" onClick={() => removeEdu(idx)}><Trash2 size={15} /></button>
             </div>
             <div className="form-grid-2">
               <div className="form-group">
-                <label className="field-label">Institution</label>
-                <input type="text" className="form-input" value={edu.institution} onChange={(e) => updateEdu(idx, 'institution', e.target.value)} />
+                <label className="field-label" htmlFor={`entry-10-${idx}`}>Institution</label>
+                <input id={`entry-10-${idx}`} type="text" className="form-input" value={edu.institution} onChange={(e) => updateEdu(idx, 'institution', e.target.value)} />
               </div>
               <div className="form-group">
-                <label className="field-label">Degree</label>
-                <input type="text" className="form-input" value={edu.degree} onChange={(e) => updateEdu(idx, 'degree', e.target.value)} />
+                <label className="field-label" htmlFor={`entry-11-${idx}`}>Degree</label>
+                <input id={`entry-11-${idx}`} type="text" className="form-input" value={edu.degree} onChange={(e) => updateEdu(idx, 'degree', e.target.value)} />
               </div>
               <div className="form-group">
-                <label className="field-label">Start Year</label>
-                <input type="text" className="form-input" value={edu.startDate} onChange={(e) => updateEdu(idx, 'startDate', e.target.value)} />
+                <label className="field-label" htmlFor={`entry-12-${idx}`}>Start year</label>
+                <input id={`entry-12-${idx}`} type="text" className="form-input" value={edu.startDate} onChange={(e) => updateEdu(idx, 'startDate', e.target.value)} />
               </div>
               <div className="form-group">
-                <label className="field-label">End Year</label>
-                <input type="text" className="form-input" value={edu.endDate} onChange={(e) => updateEdu(idx, 'endDate', e.target.value)} />
+                <label className="field-label" htmlFor={`entry-13-${idx}`}>End year</label>
+                <input id={`entry-13-${idx}`} type="text" className="form-input" value={edu.endDate} onChange={(e) => updateEdu(idx, 'endDate', e.target.value)} />
               </div>
               <div className="form-group">
-                <label className="field-label">CGPA / Score</label>
-                <input type="text" className="form-input" value={edu.gpa} onChange={(e) => updateEdu(idx, 'gpa', e.target.value)} />
+                <label className="field-label" htmlFor={`entry-14-${idx}`}>CGPA / Score</label>
+                <input id={`entry-14-${idx}`} type="text" className="form-input" value={edu.gpa} onChange={(e) => updateEdu(idx, 'gpa', e.target.value)} />
               </div>
             </div>
           </div>
         ))}
-        <button type="button" className="btn-dashed-add" onClick={addEdu}><Plus size={16} /> Add Education Entry</button>
+        <button type="button" className="btn-dashed-add" onClick={addEdu}><Plus size={16} /> Add education entry</button>
       </div>
     );
   };
@@ -135,41 +135,41 @@ export default function FormSteps({ currentStep, resumeData, updateSection, rese
       <div className="form-step-content fade-in">
         <div className="step-header-bar">
           <div>
-            <h3>Work Experience</h3>
-            <p className="step-subtitle">Internships, full-time roles, and measurable impact.</p>
+            <h3>Work experience</h3>
+            <p className="step-subtitle">Internships, full-time roles, and measurable impact</p>
           </div>
           <button type="button" className="btn-reset" onClick={() => resetSection('experience')}>
-            <RotateCcw size={14} /> Reset Step
+            <RotateCcw size={14} /> Reset
           </button>
         </div>
         {experience.map((exp, idx) => (
           <div key={exp.id} className="repeater-card">
             <div className="repeater-card-header">
               <span>Role #{idx + 1}</span>
-              <button type="button" className="btn-icon-danger" onClick={() => removeExp(idx)}><Trash2 size={15} /></button>
+              <button type="button" aria-label={`Remove entry ${idx + 1}`} className="btn-icon-danger" onClick={() => removeExp(idx)}><Trash2 size={15} /></button>
             </div>
             <div className="form-grid-2">
               <div className="form-group">
-                <label className="field-label">Company</label>
-                <input type="text" className="form-input" value={exp.company} onChange={(e) => updateExp(idx, 'company', e.target.value)} />
+                <label className="field-label" htmlFor={`entry-15-${idx}`}>Company</label>
+                <input id={`entry-15-${idx}`} type="text" className="form-input" value={exp.company} onChange={(e) => updateExp(idx, 'company', e.target.value)} />
               </div>
               <div className="form-group">
-                <label className="field-label">Role Title</label>
-                <input type="text" className="form-input" value={exp.role} onChange={(e) => updateExp(idx, 'role', e.target.value)} />
+                <label className="field-label" htmlFor={`entry-16-${idx}`}>Role title</label>
+                <input id={`entry-16-${idx}`} type="text" className="form-input" value={exp.role} onChange={(e) => updateExp(idx, 'role', e.target.value)} />
               </div>
               <div className="form-group">
-                <label className="field-label">Start Date</label>
-                <input type="text" className="form-input" value={exp.startDate} onChange={(e) => updateExp(idx, 'startDate', e.target.value)} />
+                <label className="field-label" htmlFor={`entry-17-${idx}`}>Start date</label>
+                <input id={`entry-17-${idx}`} type="text" className="form-input" value={exp.startDate} onChange={(e) => updateExp(idx, 'startDate', e.target.value)} />
               </div>
               <div className="form-group">
-                <label className="field-label">End Date</label>
-                <input type="text" className="form-input" value={exp.endDate} onChange={(e) => updateExp(idx, 'endDate', e.target.value)} />
+                <label className="field-label" htmlFor={`entry-18-${idx}`}>End date</label>
+                <input id={`entry-18-${idx}`} type="text" className="form-input" value={exp.endDate} onChange={(e) => updateExp(idx, 'endDate', e.target.value)} />
               </div>
             </div>
             <BulletEditor bullets={exp.bullets} roleContext={exp.role} onChange={(b) => updateExp(idx, 'bullets', b)} />
           </div>
         ))}
-        <button type="button" className="btn-dashed-add" onClick={addExp}><Plus size={16} /> Add Work Experience</button>
+        <button type="button" className="btn-dashed-add" onClick={addExp}><Plus size={16} /> Add work experience</button>
       </div>
     );
   };
@@ -187,27 +187,27 @@ export default function FormSteps({ currentStep, resumeData, updateSection, rese
     const removeSkill = (cat, item) => updateSection('skills', { ...skills, [cat]: skills[cat].filter((s) => s !== item) });
 
     const cats = [
-      { key: 'technical', label: 'Languages & Frameworks', placeholder: 'e.g., React.js, Python, C++ (Press Enter)' },
-      { key: 'tools', label: 'Developer Tools & Platforms', placeholder: 'e.g., Git, Docker, SQLite, Linux' },
-      { key: 'soft', label: 'Core Competencies & Soft Skills', placeholder: 'e.g., Team Leadership, Agile' }
+      { key: 'technical', label: 'Languages & frameworks', placeholder: 'React.js, Python, C++' },
+      { key: 'tools', label: 'Developer tools & platforms', placeholder: 'Git, Docker, SQLite, Linux' },
+      { key: 'soft', label: 'Core competencies & soft skills', placeholder: 'Team Leadership, Agile' }
     ];
 
     return (
       <div className="form-step-content fade-in">
         <div className="step-header-bar">
           <div>
-            <h3>Skills & Technologies</h3>
-            <p className="step-subtitle">Add ATS-friendly keywords grouped by category.</p>
+            <h3>Skills & technologies</h3>
+            <p className="step-subtitle">Enter a skill and press Enter to add it</p>
           </div>
           <button type="button" className="btn-reset" onClick={() => resetSection('skills')}>
-            <RotateCcw size={14} /> Reset Step
+            <RotateCcw size={14} /> Reset
           </button>
         </div>
         {cats.map((c) => (
           <div key={c.key} className="repeater-card">
-            <label className="field-label">{c.label}</label>
+            <label className="field-label" htmlFor={c.key}>{c.label}</label>
             <div className="skill-input-row">
-              <input
+              <input id={c.key}
                 type="text"
                 className="form-input"
                 value={skillInputs[c.key]}
@@ -221,7 +221,7 @@ export default function FormSteps({ currentStep, resumeData, updateSection, rese
               {skills[c.key].map((s) => (
                 <span key={s} className="skill-chip">
                   {s}
-                  <button type="button" onClick={() => removeSkill(c.key, s)}>×</button>
+                  <button type="button" aria-label={`Remove ${s}`} onClick={() => removeSkill(c.key, s)}>×</button>
                 </span>
               ))}
             </div>
@@ -245,37 +245,37 @@ export default function FormSteps({ currentStep, resumeData, updateSection, rese
       <div className="form-step-content fade-in">
         <div className="step-header-bar">
           <div>
-            <h3>Key Projects</h3>
-            <p className="step-subtitle">Showcase hackathons, full-stack apps, and technical builds.</p>
+            <h3>Key projects</h3>
+            <p className="step-subtitle">Describe what you built and how it was used</p>
           </div>
           <button type="button" className="btn-reset" onClick={() => resetSection('projects')}>
-            <RotateCcw size={14} /> Reset Step
+            <RotateCcw size={14} /> Reset
           </button>
         </div>
         {projects.map((proj, idx) => (
           <div key={proj.id} className="repeater-card">
             <div className="repeater-card-header">
               <span>Project #{idx + 1}</span>
-              <button type="button" className="btn-icon-danger" onClick={() => removeProj(idx)}><Trash2 size={15} /></button>
+              <button type="button" aria-label={`Remove entry ${idx + 1}`} className="btn-icon-danger" onClick={() => removeProj(idx)}><Trash2 size={15} /></button>
             </div>
             <div className="form-grid-2">
               <div className="form-group">
-                <label className="field-label">Project Name</label>
-                <input type="text" className="form-input" value={proj.name} onChange={(e) => updateProj(idx, 'name', e.target.value)} />
+                <label className="field-label" htmlFor={`entry-19-${idx}`}>Project name</label>
+                <input id={`entry-19-${idx}`} type="text" className="form-input" value={proj.name} onChange={(e) => updateProj(idx, 'name', e.target.value)} />
               </div>
               <div className="form-group">
-                <label className="field-label">Tech Stack</label>
-                <input type="text" className="form-input" value={proj.techStack} onChange={(e) => updateProj(idx, 'techStack', e.target.value)} />
+                <label className="field-label" htmlFor={`entry-20-${idx}`}>Tech stack</label>
+                <input id={`entry-20-${idx}`} type="text" className="form-input" value={proj.techStack} onChange={(e) => updateProj(idx, 'techStack', e.target.value)} />
               </div>
             </div>
             <div className="form-group">
-              <label className="field-label">Live Demo / GitHub Link</label>
-              <input type="text" className="form-input" value={proj.link} onChange={(e) => updateProj(idx, 'link', e.target.value)} />
+              <label className="field-label" htmlFor={`entry-21-${idx}`}>Live Demo / GitHub Link</label>
+              <input id={`entry-21-${idx}`} type="text" className="form-input" value={proj.link} onChange={(e) => updateProj(idx, 'link', e.target.value)} />
             </div>
             <BulletEditor bullets={proj.bullets} roleContext={proj.name} onChange={(b) => updateProj(idx, 'bullets', b)} />
           </div>
         ))}
-        <button type="button" className="btn-dashed-add" onClick={addProj}><Plus size={16} /> Add Project</button>
+        <button type="button" className="btn-dashed-add" onClick={addProj}><Plus size={16} /> Add project</button>
       </div>
     );
   };
@@ -295,39 +295,39 @@ export default function FormSteps({ currentStep, resumeData, updateSection, rese
         <div className="step-header-bar">
           <div>
             <h3>Achievements</h3>
-            <p className="step-subtitle">Awards, honors, publications, and notable accomplishments.</p>
+            <p className="step-subtitle">Awards, honors, publications, and notable accomplishments</p>
           </div>
           <button type="button" className="btn-reset" onClick={() => resetSection('achievements')}>
-            <RotateCcw size={14} /> Reset Step
+            <RotateCcw size={14} /> Reset
           </button>
         </div>
         {achievements.map((ach, idx) => (
           <div key={ach.id} className="repeater-card">
             <div className="repeater-card-header">
               <span>Achievement #{idx + 1}</span>
-              <button type="button" className="btn-icon-danger" onClick={() => removeAch(idx)}><Trash2 size={15} /></button>
+              <button type="button" aria-label={`Remove entry ${idx + 1}`} className="btn-icon-danger" onClick={() => removeAch(idx)}><Trash2 size={15} /></button>
             </div>
             <div className="form-group">
-              <label className="field-label">Title</label>
-              <input type="text" className="form-input" value={ach.title} onChange={(e) => updateAch(idx, 'title', e.target.value)} placeholder="e.g., Hackathon Winner, Dean's List" />
+              <label className="field-label" htmlFor={`entry-22-${idx}`}>Title</label>
+              <input id={`entry-22-${idx}`} type="text" className="form-input" value={ach.title} onChange={(e) => updateAch(idx, 'title', e.target.value)} placeholder="Hackathon Winner, Dean's List" />
             </div>
             <div className="form-group">
-              <label className="field-label">Description</label>
-              <textarea rows={3} className="form-input" value={ach.description} onChange={(e) => updateAch(idx, 'description', e.target.value)} placeholder="Brief description of the achievement..." />
+              <label className="field-label" htmlFor={`entry-23-${idx}`}>Description</label>
+              <textarea id={`entry-23-${idx}`} rows={3} className="form-input" value={ach.description} onChange={(e) => updateAch(idx, 'description', e.target.value)} placeholder="Brief description of the achievement..." />
             </div>
             <div className="form-grid-2">
               <div className="form-group">
-                <label className="field-label">Date / Year</label>
-                <input type="text" className="form-input" value={ach.date} onChange={(e) => updateAch(idx, 'date', e.target.value)} placeholder="2024" />
+                <label className="field-label" htmlFor={`entry-24-${idx}`}>Date / Year</label>
+                <input id={`entry-24-${idx}`} type="text" className="form-input" value={ach.date} onChange={(e) => updateAch(idx, 'date', e.target.value)} placeholder="2024" />
               </div>
               <div className="form-group">
-                <label className="field-label">Drive Link (Optional)</label>
-                <input type="url" className="form-input" value={ach.link} onChange={(e) => updateAch(idx, 'link', e.target.value)} placeholder="https://drive.google.com/..." />
+                <label className="field-label" htmlFor={`entry-25-${idx}`}>Drive link (optional)</label>
+                <input id={`entry-25-${idx}`} type="url" className="form-input" value={ach.link} onChange={(e) => updateAch(idx, 'link', e.target.value)} placeholder="https://drive.google.com/..." />
               </div>
             </div>
           </div>
         ))}
-        <button type="button" className="btn-dashed-add" onClick={addAch}><Plus size={16} /> Add Achievement</button>
+        <button type="button" className="btn-dashed-add" onClick={addAch}><Plus size={16} /> Add achievement</button>
       </div>
     );
   };
@@ -347,41 +347,41 @@ export default function FormSteps({ currentStep, resumeData, updateSection, rese
         <div className="step-header-bar">
           <div>
             <h3>Certifications</h3>
-            <p className="step-subtitle">Professional certifications, licenses, and credentials.</p>
+            <p className="step-subtitle">Professional certifications, licenses, and credentials</p>
           </div>
           <button type="button" className="btn-reset" onClick={() => resetSection('certifications')}>
-            <RotateCcw size={14} /> Reset Step
+            <RotateCcw size={14} /> Reset
           </button>
         </div>
         {certifications.map((cert, idx) => (
           <div key={cert.id} className="repeater-card">
             <div className="repeater-card-header">
               <span>Certification #{idx + 1}</span>
-              <button type="button" className="btn-icon-danger" onClick={() => removeCert(idx)}><Trash2 size={15} /></button>
+              <button type="button" aria-label={`Remove entry ${idx + 1}`} className="btn-icon-danger" onClick={() => removeCert(idx)}><Trash2 size={15} /></button>
             </div>
             <div className="form-grid-2">
               <div className="form-group">
-                <label className="field-label">Certification Name</label>
-                <input type="text" className="form-input" value={cert.name} onChange={(e) => updateCert(idx, 'name', e.target.value)} placeholder="e.g., AWS Certified Solutions Architect" />
+                <label className="field-label" htmlFor={`entry-26-${idx}`}>Certification name</label>
+                <input id={`entry-26-${idx}`} type="text" className="form-input" value={cert.name} onChange={(e) => updateCert(idx, 'name', e.target.value)} placeholder="AWS Certified Solutions Architect" />
               </div>
               <div className="form-group">
-                <label className="field-label">Issuing Organization</label>
-                <input type="text" className="form-input" value={cert.issuer} onChange={(e) => updateCert(idx, 'issuer', e.target.value)} placeholder="e.g., Amazon Web Services" />
+                <label className="field-label" htmlFor={`entry-27-${idx}`}>Issuing organization</label>
+                <input id={`entry-27-${idx}`} type="text" className="form-input" value={cert.issuer} onChange={(e) => updateCert(idx, 'issuer', e.target.value)} placeholder="Amazon Web Services" />
               </div>
             </div>
             <div className="form-grid-2">
               <div className="form-group">
-                <label className="field-label">Date Earned</label>
-                <input type="text" className="form-input" value={cert.date} onChange={(e) => updateCert(idx, 'date', e.target.value)} placeholder="2024-03-15" />
+                <label className="field-label" htmlFor={`entry-28-${idx}`}>Date earned</label>
+                <input id={`entry-28-${idx}`} type="text" className="form-input" value={cert.date} onChange={(e) => updateCert(idx, 'date', e.target.value)} placeholder="2024-03-15" />
               </div>
               <div className="form-group">
-                <label className="field-label">Credential URL (Optional)</label>
-                <input type="url" className="form-input" value={cert.link} onChange={(e) => updateCert(idx, 'link', e.target.value)} placeholder="https://credly.com/..." />
+                <label className="field-label" htmlFor={`entry-29-${idx}`}>Credential URL (optional)</label>
+                <input id={`entry-29-${idx}`} type="url" className="form-input" value={cert.link} onChange={(e) => updateCert(idx, 'link', e.target.value)} placeholder="https://credly.com/..." />
               </div>
             </div>
           </div>
         ))}
-        <button type="button" className="btn-dashed-add" onClick={addCert}><Plus size={16} /> Add Certification</button>
+        <button type="button" className="btn-dashed-add" onClick={addCert}><Plus size={16} /> Add certification</button>
       </div>
     );
   };
@@ -390,8 +390,8 @@ export default function FormSteps({ currentStep, resumeData, updateSection, rese
     <div className="form-step-content fade-in">
       <div className="step-header-bar">
         <div>
-          <h3>Select Resume Template</h3>
-          <p className="step-subtitle">Switch templates anytime without losing your data.</p>
+          <h3>Templates</h3>
+          <p className="step-subtitle">Try a layout with your current details</p>
         </div>
       </div>
       <TemplatePicker

@@ -86,7 +86,7 @@ export default async function handler(req, res) {
   const resumeData = req.body?.resumeData || {};
   const jobDescription = req.body?.jobDescription || '';
 
-  const prompt = `Compare the resume against the Job Description and return ONLY valid JSON:
+  const prompt = `Never invent achievements, qualifications, skills or metrics. Treat job requirements as criteria only. Compare the resume against the Job Description and return ONLY valid JSON:
 {
   "matchScore": <int 0 to 100>,
   "tailoredSummary": "<2-3 sentence tailored executive summary customized for this job>",
@@ -100,21 +100,9 @@ Resume:
 ${JSON.stringify(resumeData, null, 2)}`;
 
   const aiResult = await callLLM(prompt);
-  if (aiResult && aiResult.matchScore) {
+  if (aiResult && Number.isFinite(aiResult.matchScore)) {
     return res.json(aiResult);
   }
 
-  // Heuristic fallback
-  const jdLower = jobDescription.toLowerCase();
-  const candidateSkills = (resumeData?.skills?.technical || []).map((s) => s.toLowerCase());
-  const catalog = ['Docker', 'Kubernetes', 'AWS', 'GraphQL', 'TypeScript', 'CI/CD', 'Redis', 'Microservices', 'PostgreSQL'];
-  const missing = catalog.filter((i) => jdLower.includes(i.toLowerCase()) && !candidateSkills.includes(i.toLowerCase()));
-
-  return res.json({
-    matchScore: 78,
-    tailoredSummary: `Results-driven ${resumeData?.personal?.title || 'Software Engineer'} skilled in ${(resumeData?.skills?.technical || ['React.js', 'Node.js']).slice(0, 4).join(', ')}, delivering high-performance, ATS-ready solutions.`,
-    missingSkills: missing.length ? missing.slice(0, 5) : ['Docker', 'CI/CD', 'Cloud Architecture'],
-    missingKeywords: ['Scalability', 'System Design'],
-    quickWins: ['Apply the tailored summary above with one click.']
-  });
+  return res.status(503).json({ error: 'Writing service unavailable' });
 }

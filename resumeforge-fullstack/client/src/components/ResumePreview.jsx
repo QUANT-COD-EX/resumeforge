@@ -1,10 +1,9 @@
 import React, { useRef, useState, useEffect } from 'react';
-import ModernTemplate from '../resume-templates/ModernTemplate.jsx';
-import ClassicTemplate from '../resume-templates/ClassicTemplate.jsx';
-import MinimalTemplate from '../resume-templates/MinimalTemplate.jsx';
-import CreativeTemplate from '../resume-templates/CreativeTemplate.jsx';
+import ResumePage, { exampleResume } from './ResumePage.jsx';
 
-export default function ResumePreview({ resumeData }) {
+const headings = [/summary|profile|about|contact/i, /education/i, /experience/i, /skills/i, /projects/i, /achievements/i, /certifications/i];
+
+export default function ResumePreview({ resumeData, currentStep, example }) {
   const viewportRef = useRef(null);
   const [scale, setScale] = useState(() => {
     if (typeof window === 'undefined') return 0.75;
@@ -16,8 +15,8 @@ export default function ResumePreview({ resumeData }) {
 
   useEffect(() => {
     const updateScale = () => {
-      const isMobile = window.innerWidth <= 900;
-      const padding = isMobile ? 24 : 48;
+
+      const padding = 0;
       const measured = viewportRef.current ? viewportRef.current.clientWidth : window.innerWidth;
       const containerWidth = Math.min(measured, window.innerWidth) - padding;
       const a4PixelWidth = 794;
@@ -53,15 +52,18 @@ export default function ResumePreview({ resumeData }) {
     };
   }, []);
 
-  const renderSelectedTemplate = () => {
-    switch (resumeData.meta.template) {
-      case 'modern': return <ModernTemplate data={resumeData} />;
-      case 'classic': return <ClassicTemplate data={resumeData} />;
-      case 'minimal': return <MinimalTemplate data={resumeData} />;
-      case 'creative': return <CreativeTemplate data={resumeData} />;
-      default: return <ModernTemplate data={resumeData} />;
-    }
-  };
+  // The marker lives on the viewport, outside the document cloned for PDF export.
+  React.useLayoutEffect(() => {
+    const viewport = viewportRef.current;
+    const nodes = viewport.querySelectorAll('h1, h2, h3, .minimal-label');
+    const heading = Array.from(nodes).find(node =>
+      (currentStep === 0 && node.tagName === 'H1') || headings[currentStep]?.test(node.textContent)
+    );
+    viewport.style.setProperty('--margin-y', heading
+      ? (heading.getBoundingClientRect().top - viewport.getBoundingClientRect().top) + 'px'
+      : '0px');
+    viewport.classList.toggle('marked', Boolean(heading));
+  }, [currentStep, resumeData, scale, example]);
 
   const scaledWidth = Math.round(794 * scale);
   const scaledHeight = Math.round(1123 * scale);
@@ -82,8 +84,8 @@ export default function ResumePreview({ resumeData }) {
         }
       >
         <div
-          id="a4-print-target"
-          className="a4-sheet"
+          id={example ? undefined : "a4-print-target"}
+          className={example ? "a4-sheet no-print" : "a4-sheet"}
           style={
             isPrinting
               ? {}
@@ -95,7 +97,7 @@ export default function ResumePreview({ resumeData }) {
                 }
           }
         >
-          {renderSelectedTemplate()}
+          <ResumePage template={resumeData.meta.template} data={example ? exampleResume : resumeData} />
         </div>
       </div>
     </div>

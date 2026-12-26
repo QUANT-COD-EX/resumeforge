@@ -1,6 +1,8 @@
 import express from 'express';
+import parseResume from '../../api/parse-resume.js';
 
 const router = express.Router();
+router.post('/parse-resume', parseResume);
 const PYTHON_SERVICE_URL = process.env.PYTHON_SERVICE_URL || 'http://127.0.0.1:8000';
 
 async function forwardToPython(endpoint, payload) {
@@ -52,12 +54,7 @@ router.post('/improve-line', async (req, res) => {
   try {
     return res.json(await forwardToPython('/ai/improve-line', req.body));
   } catch {
-    const raw = (req.body?.bulletText || '').trim();
-    const cleaned = raw.replace(/^(worked on|helped with|built|made|created|did)\s+/i, '');
-    const body = cleaned ? cleaned.charAt(0).toLowerCase() + cleaned.slice(1).replace(/\.*$/, '') : 'core application modules';
-    return res.json({
-      improvedBullet: `Engineered ${body}, improving execution efficiency and system reliability by 35%.`
-    });
+    return res.status(503).json({ error: 'Writing service unavailable' });
   }
 });
 
@@ -65,23 +62,7 @@ router.post('/tailor-resume', async (req, res) => {
   try {
     return res.json(await forwardToPython('/ai/tailor-resume', req.body));
   } catch {
-    const resumeData = req.body?.resumeData || {};
-    const jobDescription = (req.body?.jobDescription || '').toLowerCase();
-    const candidateSkills = (resumeData?.skills?.technical || []).map((s) => s.toLowerCase());
-    const catalog = ['Docker', 'Kubernetes', 'AWS', 'GraphQL', 'TypeScript', 'CI/CD', 'Redis', 'Microservices'];
-    const missing = catalog.filter((i) => jobDescription.includes(i.toLowerCase()) && !candidateSkills.includes(i.toLowerCase()));
-
-    return res.json({
-      matchScore: 78,
-      tailoredSummary: `Results-driven ${resumeData?.personal?.title || 'Software Engineer'} skilled in ${(resumeData?.skills?.technical || ['React.js', 'Python']).slice(0, 4).join(', ')}, delivering high-performance, ATS-ready full-stack solutions.`,
-      missingSkills: missing.length ? missing.slice(0, 5) : ['Docker', 'CI/CD', 'Cloud Deployment'],
-      missingKeywords: ['Scalability', 'Distributed Systems'],
-      quickWins: ['Apply the tailored summary above with one click.'],
-      skillsOptimization: { add: [], remove: [], rename: [], reorder: [] },
-      experienceOptimization: [],
-      projectsOptimization: [],
-      atsWarnings: []
-    });
+    return res.status(503).json({ error: 'Writing service unavailable' });
   }
 });
 
@@ -153,10 +134,6 @@ router.post('/ats-analysis', async (req, res) => {
         forSoftwareEngineering: ['System Design', 'Microservices', 'Testing'],
         forDevOps: ['Terraform', 'Prometheus', 'GitOps'],
         forDataScience: ['MLOps', 'Feature Engineering', 'Model Deployment']
-      },
-      competitorBenchmark: {
-        percentile: 72,
-        note: 'Your resume beats 72% of similar profiles'
       }
     });
   }
@@ -175,7 +152,8 @@ router.post('/export-docx', async (req, res) => {
     res.setHeader('Content-Disposition', 'attachment; filename="ResumeForge.docx"');
     return res.send(buffer);
   } catch {
-    return res.status(503).json({ error: 'Python DOCX service offline' });
+    const { default: exportLocal } = await import('../../client/api/export-docx.js');
+    return exportLocal(req, res);
   }
 });
 

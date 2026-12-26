@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Sparkles, Trash2 } from 'lucide-react';
+import { PenLine, Trash2 } from 'lucide-react';
 
 export default function BulletEditor({ bullets, onChange, roleContext }) {
   const [loadingIndex, setLoadingIndex] = useState(null);
@@ -38,11 +38,7 @@ export default function BulletEditor({ bullets, onChange, roleContext }) {
         throw new Error('Fallback');
       }
     } catch {
-      const verbs = ['Spearheaded', 'Engineered', 'Architected', 'Optimized', 'Accelerated'];
-      const verb = verbs[Math.floor(Math.random() * verbs.length)];
-      const cleaned = currentText.replace(/^(worked on|helped with|built|made|did)\s+/i, '');
-      const polished = `${verb} ${cleaned.charAt(0).toLowerCase() + cleaned.slice(1).replace(/\.*$/, '')}, improving system efficiency and delivery reliability by 30%.`;
-      handleBulletChange(index, polished);
+      alert('Rewrite unavailable. Your original text is unchanged.');
     } finally {
       setLoadingIndex(null);
     }
@@ -50,14 +46,14 @@ export default function BulletEditor({ bullets, onChange, roleContext }) {
 
   return (
     <div className="bullet-editor">
-      <label className="field-label">Impact Bullet Points</label>
+      <label className="field-label">Highlights</label>
       {bullets.map((bullet, idx) => (
         <div key={idx} className="bullet-row">
-          <textarea
+          <textarea aria-label={`Highlight ${idx + 1}`}
             rows={2}
             className="form-input bullet-textarea"
             value={bullet}
-            placeholder="e.g., Built REST APIs for user dashboard reducing latency by 35%..."
+            placeholder="Describe your contribution and its impact"
             onChange={(e) => handleBulletChange(idx, e.target.value)}
           />
           <div className="bullet-actions">
@@ -67,8 +63,8 @@ export default function BulletEditor({ bullets, onChange, roleContext }) {
               onClick={() => rewriteBulletWithAI(idx)}
               disabled={loadingIndex === idx || !bullet.trim()}
             >
-              <Sparkles size={14} className={loadingIndex === idx ? 'spin' : ''} />
-              <span>{loadingIndex === idx ? 'Polishing...' : 'AI Rewrite'}</span>
+              <PenLine size={14} className={loadingIndex === idx ? 'spin' : ''} />
+              <span>{loadingIndex === idx ? 'Rewriting…' : 'Rewrite with AI'}</span>
             </button>
             <button
               type="button"
@@ -82,7 +78,7 @@ export default function BulletEditor({ bullets, onChange, roleContext }) {
         </div>
       ))}
       <button type="button" className="btn-secondary btn-sm" onClick={addBullet}>
-        + Add Bullet Point
+        Add highlight
       </button>
     </div>
   );

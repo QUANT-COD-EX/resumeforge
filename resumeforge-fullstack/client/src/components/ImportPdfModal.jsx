@@ -1,3 +1,4 @@
+import Modal from './Modal.jsx';
 import React, { useState, useRef } from 'react';
 import {
   Upload,
@@ -6,7 +7,7 @@ import {
   CheckCircle,
   AlertCircle,
   Loader2,
-  Sparkles,
+
   ArrowRight
 } from 'lucide-react';
 import { extractText, extractLinks, getMeta } from 'unpdf';
@@ -230,20 +231,20 @@ export default function ImportPdfModal({ isOpen, onClose, onImport }) {
 
   const expCount = parsedData?.experience?.length || 0;
   const eduCount = parsedData?.education?.length || 0;
-  const skillCount = parsedData?.skills?.technical?.length || 0;
+  const skillCount = Object.values(parsedData?.skills || {}).flat().length;
   const projCount = parsedData?.projects?.length || 0;
   const achCount = parsedData?.achievements?.length || 0;
   const certCount = parsedData?.certifications?.length || 0;
 
   return (
-    <div className="modal-backdrop">
+    <Modal title="Import PDF" onClose={handleClose}>
       <div className="modal-panel" style={{ maxWidth: '600px' }}>
         <div className="modal-header">
           <div className="modal-title-group">
-            <Upload size={20} className="accent-icon" style={{ color: 'var(--accent-cyan)' }} />
-            <h3>Import Resume from PDF</h3>
+            <Upload size={20} className="accent-icon" style={{ color: 'var(--accent)' }} />
+            <h3>Import PDF</h3>
           </div>
-          <button type="button" className="btn-close" onClick={handleClose}>
+          <button type="button" className="btn-close" aria-label="Close" onClick={handleClose}>
             <X size={18} />
           </button>
         </div>
@@ -253,6 +254,13 @@ export default function ImportPdfModal({ isOpen, onClose, onImport }) {
             <>
               <div
                 className={`dropzone-container ${dragActive ? 'drag-active' : ''}`}
+                role="button" tabIndex={0}
+                onKeyDown={e => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    fileInputRef.current?.click();
+                  }
+                }}
                 onDragOver={onDragOver}
                 onDragLeave={onDragLeave}
                 onDrop={onDrop}
@@ -269,10 +277,10 @@ export default function ImportPdfModal({ isOpen, onClose, onImport }) {
                   <FileText size={24} />
                 </div>
                 <div className="dropzone-title">
-                  {file ? file.name : 'Click to upload or drag & drop PDF'}
+                  {file ? file.name : 'Choose a PDF or drop it here'}
                 </div>
                 <div className="dropzone-subtitle">
-                  Supports standard ATS resumes, exported ResumeForge PDFs, and scanned PDFs
+                  Check the extracted details before replacing your draft
                 </div>
               </div>
 
@@ -286,7 +294,7 @@ export default function ImportPdfModal({ isOpen, onClose, onImport }) {
 
           {loading && (
             <div style={{ textAlign: 'center', padding: '40px 20px' }}>
-              <Loader2 size={36} className="animate-spin" style={{ color: 'var(--accent-cyan)', margin: '0 auto 16px' }} />
+              <Loader2 size={36} className="animate-spin" style={{ color: 'var(--accent)', margin: '0 auto 16px' }} />
               <div style={{ fontSize: '0.95rem', fontWeight: 600, color: '#fff', marginBottom: '6px' }}>
                 {progressMsg || 'Processing PDF...'}
               </div>
@@ -299,19 +307,19 @@ export default function ImportPdfModal({ isOpen, onClose, onImport }) {
           {parsedData && (
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#34d399', fontSize: '0.86rem', fontWeight: 600, marginBottom: '14px' }}>
-                <CheckCircle size={18} /> Resume parsed successfully!
+                <CheckCircle size={18} /> Review extracted details
               </div>
 
               <div className="parsed-preview-box">
                 <div className="parsed-preview-title">{parsedData.personal?.fullName || 'Untitled'}</div>
-                <div style={{ fontSize: '0.84rem', color: 'var(--accent-indigo)', marginBottom: '8px' }}>
+                <div style={{ fontSize: '0.84rem', color: 'var(--accent)', marginBottom: '8px' }}>
                   {parsedData.personal?.title || 'Professional'}
                 </div>
 
                 <div className="parsed-preview-meta">
-                  {parsedData.personal?.email && <span>📧 {parsedData.personal.email}</span>}
-                  {parsedData.personal?.phone && <span>📱 {parsedData.personal.phone}</span>}
-                  {parsedData.personal?.location && <span>📍 {parsedData.personal.location}</span>}
+                  {parsedData.personal?.email && <span>{parsedData.personal.email}</span>}
+                  {parsedData.personal?.phone && <span>{parsedData.personal.phone}</span>}
+                  {parsedData.personal?.location && <span>{parsedData.personal.location}</span>}
                 </div>
 
                 {parsedData.personal?.summary && (
@@ -363,13 +371,13 @@ export default function ImportPdfModal({ isOpen, onClose, onImport }) {
                 )}
               </div>
 
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '16px' }}>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', flexWrap: 'wrap', marginTop: '16px' }}>
                 <button
                   type="button"
                   className="btn-secondary"
                   onClick={() => { setParsedData(null); setFile(null); }}
                 >
-                  Upload Different PDF
+                  Choose another PDF
                 </button>
                 <button
                   type="button"
@@ -377,13 +385,13 @@ export default function ImportPdfModal({ isOpen, onClose, onImport }) {
                   onClick={handleApply}
                   style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
                 >
-                  <Sparkles size={15} /> Apply to Resume <ArrowRight size={15} />
+                  Replace draft <ArrowRight size={15} />
                 </button>
               </div>
             </div>
           )}
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }

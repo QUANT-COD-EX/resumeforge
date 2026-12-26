@@ -1,3 +1,4 @@
+import exportLocal from '../client/api/export-docx.js';
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).end();
   const pythonUrl = process.env.PYTHON_SERVICE_URL;
@@ -16,5 +17,5 @@ export default async function handler(req, res) {
       }
     } catch {}
   }
-  return res.status(503).json({ error: 'DOCX service unavailable. Please use PDF export.' });
+  return exportLocal(req, res);
 }

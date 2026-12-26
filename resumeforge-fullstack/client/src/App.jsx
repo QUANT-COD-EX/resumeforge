@@ -1,19 +1,19 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
   FileDown,
+  FilePenLine,
   FileText,
-  Sparkles,
+  ClipboardCheck,
   Target,
   Share2,
   ChevronLeft,
   ChevronRight,
-  Check,
   Upload,
   Loader2,
   Menu,
   X
 } from 'lucide-react';
-import { INITIAL_RESUME_STATE, EMPTY_SECTION_DEFAULTS } from './defaultData.js';
+import { INITIAL_RESUME_STATE, EMPTY_SECTION_DEFAULTS, normalizeResume } from './defaultData.js';
 import { useLocalStorage } from './hooks/useLocalStorage.js';
 import { useCompletion } from './hooks/useCompletion.js';
 import StepIndicator from './components/StepIndicator.jsx';
@@ -21,27 +21,60 @@ import FormSteps from './components/FormSteps.jsx';
 import ResumePreview from './components/ResumePreview.jsx';
 import AiFeedbackModal from './components/AiFeedbackModal.jsx';
 import TailorModal from './components/TailorModal.jsx';
-import ImportPdfModal from './components/ImportPdfModal.jsx';
-import { downloadResumePdf } from './utils/exportPdf.js';
+const ImportPdfModal = React.lazy(() => import('./components/ImportPdfModal.jsx'));
+
+const shareId = new URLSearchParams(window.location.search).get('share');
 
 export default function App() {
-  const [resumeData, setResumeData] = useLocalStorage('resumeforge_v2', INITIAL_RESUME_STATE);
-  const [currentStep, setCurrentStep] = useLocalStorage('resumeforge_step', 0);
+  const [shared, setShared] = useState(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (!shareId) return;
+    const controller = new AbortController();
+    fetch('/api/load-resume/' + encodeURIComponent(shareId), { signal: controller.signal })
+      .then(response => response.ok ? response.json() : Promise.reject())
+      .then(({ resumeData }) => {
+        if (!resumeData?.personal) throw new Error('Invalid resume');
+        setShared(normalizeResume(resumeData));
+      })
+      .catch(() => { if (!controller.signal.aborted) setFailed(true); });
+    return () => controller.abort();
+  }, []);
 
-  // Ensure new fields exist for backward compatibility with old localStorage data
-  if (!resumeData.achievements) resumeData.achievements = [];
-  if (!resumeData.certifications) resumeData.certifications = [];
+  if (shareId && !shared) return (
+    <main className="share-status" role="status">
+      {failed ? 'This shared resume is unavailable' : 'Opening shared resume…'}
+      <a href={window.location.pathname}>Return to my draft</a>
+    </main>
+  );
+  return <Workspace initial={shared || INITIAL_RESUME_STATE} />;
+}
+
+function Workspace({ initial }) {
+  const suffix = shareId ? ':shared:' + shareId : '';
+  const [resumeData, setResumeData, saveFailed] = useLocalStorage('resumeforge_v2' + suffix, initial);
+  const [currentStep, setCurrentStep] = useLocalStorage('resumeforge_step' + suffix, 0);
+
   const [isAiOpen, setIsAiOpen] = useState(false);
   const [isTailorOpen, setIsTailorOpen] = useState(false);
   const [isImportOpen, setIsImportOpen] = useState(false);
   const [isExportingPdf, setIsExportingPdf] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const [downloadSuccessToast, setDownloadSuccessToast] = useState(null);
-  const [shareCopied, setShareCopied] = useState(false);
-  const [sharedBanner, setSharedBanner] = useState(null);
+  const [notice, setNotice] = useState(null);
+
+  const hasData = Object.values(resumeData.personal).some(Boolean) ||
+    Object.values(resumeData.skills).some(items => items.length) ||
+    ['education', 'experience', 'projects', 'achievements', 'certifications'].some(key =>
+      resumeData[key].some(({ id, ...entry }) => Object.values(entry).flat().some(Boolean)));
 
   const menuRef = useRef(null);
   const completion = useCompletion(resumeData);
+  const editor = useRef(null);
+  useEffect(() => {
+    if (window.innerWidth <= 860 && editor.current.getBoundingClientRect().top < 0) {
+      editor.current.scrollIntoView({ block: 'start' });
+    }
+  }, [currentStep]);
 
   // Close menu on outside click or Escape key
   useEffect(() => {
@@ -70,25 +103,6 @@ export default function App() {
     } catch {}
   }, []);
 
-  // Auto-load shared resume from server if ?share=rf_... is present in URL
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const shareId = params.get('share');
-    if (shareId) {
-      fetch(`/api/load-resume/${encodeURIComponent(shareId)}`)
-        .then((res) => (res.ok ? res.json() : Promise.reject()))
-        .then((payload) => {
-          if (payload?.resumeData) {
-            setResumeData(payload.resumeData);
-            setSharedBanner(`Viewing Shared Resume (${payload.shareId}) • Views: ${payload.viewsCount}`);
-            // Remove ?share= from URL so subsequent refreshes restore local device edits
-            window.history.replaceState({}, '', window.location.pathname);
-          }
-        })
-        .catch(() => console.warn('Could not fetch shared resume ID:', shareId));
-    }
-  }, [setResumeData]);
-
   const updateSection = (sectionKey, newValue) => {
     setResumeData((prev) => ({
       ...prev,
@@ -98,7 +112,7 @@ export default function App() {
   };
 
   const resetSection = (sectionKey) => {
-    if (EMPTY_SECTION_DEFAULTS[sectionKey] !== undefined) {
+    if (EMPTY_SECTION_DEFAULTS[sectionKey] !== undefined && window.confirm('Clear this section from the current draft?')) {
       updateSection(sectionKey, EMPTY_SECTION_DEFAULTS[sectionKey]);
     }
   };
@@ -112,10 +126,11 @@ export default function App() {
     setIsExportingPdf(true);
     try {
       const candidateName = resumeData?.personal?.fullName || 'Resume';
+      const { downloadResumePdf } = await import('./utils/exportPdf.js');
       await downloadResumePdf(candidateName, resumeData);
       const cleanFileName = `${(candidateName).trim().replace(/[^a-zA-Z0-9_\- ]/g, '').replace(/\s+/g, '_')}_Resume.pdf`;
-      setDownloadSuccessToast(`Downloaded ${cleanFileName}`);
-      setTimeout(() => setDownloadSuccessToast(null), 4000);
+      setNotice(`Downloaded ${cleanFileName}`);
+      setTimeout(() => setNotice(null), 4000);
     } catch (err) {
       console.error('Direct PDF download error:', err);
       alert('Could not download PDF directly. Please try again.');
@@ -138,55 +153,26 @@ export default function App() {
         a.href = url;
         a.download = `${(resumeData.personal.fullName || 'Resume').replace(/\s+/g, '_')}.docx`;
         a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 10000);
         return;
       }
     } catch {
-      // Fallback client-side Word export if service is unavailable
+      // Build an editable document locally when the service is unavailable
     }
 
-    const { personal, education, experience, skills, projects, achievements, certifications } = resumeData;
-    const socialLinks = [
-      personal.linkedin ? `<a href="${personal.linkedin}">LinkedIn</a>` : '',
-      personal.github ? `<a href="${personal.github}">GitHub</a>` : '',
-      personal.portfolio ? `<a href="${personal.portfolio}">Portfolio</a>` : ''
-    ].filter(Boolean);
-    const contactLine = [personal.title, personal.email, personal.phone, personal.location, ...socialLinks].filter(Boolean).join(' | ');
-
-    const achievementsHtml = achievements.length > 0 ? `
-        <h3>Achievements</h3>
-        ${achievements.map((a) => `<p><b>${a.title}</b> (${a.date})${a.link ? ` — <a href="${a.link}">View</a>` : ''}</p><p>${a.description}</p>`).join('')}
-      ` : '';
-
-    const certificationsHtml = certifications.length > 0 ? `
-        <h3>Certifications</h3>
-        ${certifications.map((c) => `<p><b>${c.name}</b> — ${c.issuer} (${c.date})${c.link ? ` — <a href="${c.link}">Credential</a>` : ''}</p>`).join('')}
-      ` : '';
-
-    const htmlContent = `
-      <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
-      <head><meta charset='utf-8'><title>${personal.fullName} Resume</title></head>
-      <body style="font-family: Calibri, Arial, sans-serif;">
-        <h1>${personal.fullName}</h1>
-        <p>${contactLine}</p>
-        <hr/>
-        <h3>Summary</h3><p>${personal.summary}</p>
-        <h3>Experience</h3>
-        ${experience.map((e) => `<p><b>${e.role}</b> - ${e.company} (${e.startDate} - ${e.endDate})</p><ul>${e.bullets.map((b) => `<li>${b}</li>`).join('')}</ul>`).join('')}
-        <h3>Projects</h3>
-        ${projects.map((p) => `<p><b>${p.link ? `<a href="${p.link}">${p.name}</a>` : p.name}</b> (${p.techStack})</p><ul>${p.bullets.map((b) => `<li>${b}</li>`).join('')}</ul>`).join('')}
-        ${achievementsHtml}
-        ${certificationsHtml}
-        <h3>Education</h3>
-        ${education.map((ed) => `<p><b>${ed.degree}</b>, ${ed.institution} (${ed.startDate} - ${ed.endDate}) — GPA: ${ed.gpa}</p>`).join('')}
-        <h3>Skills</h3>
-        <p>${[...skills.technical, ...skills.tools, ...skills.soft].join(', ')}</p>
-      </body></html>
-    `;
-    const blob = new Blob(['\ufeff', htmlContent], { type: 'application/msword' });
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(blob);
-    link.download = `${(personal.fullName || 'Resume').replace(/\s+/g, '_')}.doc`;
-    link.click();
+    try {
+      const [{ Packer }, { createResumeDocument }] = await Promise.all([
+        import('docx'), import('./utils/exportDocx.js')
+      ]);
+      const blob = await Packer.toBlob(createResumeDocument(resumeData));
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = (resumeData.personal.fullName || 'Resume') + '.docx';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+    } catch {
+      alert('Could not create the Word document. Please try again.');
+    }
   };
 
   const handleShareLink = async () => {
@@ -198,20 +184,23 @@ export default function App() {
       });
       if (res.ok) {
         const { shareUrl } = await res.json();
+        if (!shareUrl) throw new Error('Missing share link');
         await navigator.clipboard.writeText(shareUrl);
       } else {
         throw new Error('Fallback share');
       }
     } catch {
-      await navigator.clipboard.writeText(window.location.href);
+      alert('Could not copy a public link. Please try again.');
+      return;
     }
-    setShareCopied(true);
-    setTimeout(() => setShareCopied(false), 2500);
+    setNotice('Public link copied');
+    setTimeout(() => setNotice(null), 2500);
+
   };
 
   const handleImportParsedResume = (importedData) => {
     if (!importedData) return;
-    setResumeData(importedData);
+    setResumeData(normalizeResume(importedData));
     setCurrentStep(0); // Return to personal step to see imported info
   };
 
@@ -219,12 +208,15 @@ export default function App() {
     <div className="app-shell">
       <header className="top-navbar no-print">
         <div className="brand-logo">
-          <div className="brand-orb" />
-          <span className="brand-title">Resume<span>Forge</span></span>
-          <span className="autosave-pill">✓ Autosaved</span>
-          {sharedBanner && <span className="autosave-pill" style={{ color: '#38bdf8' }}>{sharedBanner}</span>}
+          <FilePenLine />
+          <span className="brand-title">ResumeForge</span>
+          <span className="save-state" role="status">{saveFailed ? 'Changes unsaved' : shareId ? 'Shared copy' : 'Saved locally'}</span>
         </div>
-
+        {shareId && <a className="draft-link" href={window.location.pathname}>My draft</a>}
+        <button className="quick-import" onClick={() => setIsImportOpen(true)}><Upload /> Import PDF</button>
+        <button className="quick-export" disabled={!hasData || isExportingPdf} onClick={handleDownloadPdf}>
+          <FileDown /> {isExportingPdf ? 'Exporting…' : 'Export PDF'}
+        </button>
         <div className="menu-container" ref={menuRef}>
           <button
             type="button"
@@ -240,13 +232,13 @@ export default function App() {
           {isMenuOpen && (
             <>
               <div className="menu-backdrop-overlay" onClick={() => setIsMenuOpen(false)} />
-              <div className="menu-dropdown" role="menu">
-              <div className="menu-section-label">Actions & Tools</div>
+              <div className="menu-dropdown" aria-label="Tools">
+              <div className="menu-section-label">Document tools</div>
 
               <button
                 type="button"
                 className="menu-item menu-item-primary"
-                disabled={isExportingPdf}
+                disabled={!hasData || isExportingPdf}
                 onClick={() => {
                   setIsMenuOpen(false);
                   handleDownloadPdf();
@@ -257,7 +249,7 @@ export default function App() {
                 </div>
                 <div className="menu-item-text">
                   <div className="menu-item-title">Export PDF</div>
-                  <div className="menu-item-desc">Direct download strict 1-page PDF with links</div>
+                  <div className="menu-item-desc">Download one A4 page with links</div>
                 </div>
               </button>
 
@@ -269,12 +261,12 @@ export default function App() {
                   setIsImportOpen(true);
                 }}
               >
-                <div className="menu-item-icon" style={{ color: '#38bdf8', background: 'rgba(56, 189, 248, 0.12)' }}>
+                <div className="menu-item-icon">
                   <Upload size={16} />
                 </div>
                 <div className="menu-item-text">
                   <div className="menu-item-title">Import PDF</div>
-                  <div className="menu-item-desc">Auto-fill all fields from existing resume</div>
+                  <div className="menu-item-desc">Review details found in a PDF</div>
                 </div>
               </button>
 
@@ -286,11 +278,11 @@ export default function App() {
                   setIsAiOpen(true);
                 }}
               >
-                <div className="menu-item-icon" style={{ color: '#c084fc', background: 'rgba(192, 132, 252, 0.12)' }}>
-                  <Sparkles size={16} />
+                <div className="menu-item-icon">
+                  <ClipboardCheck size={16} />
                 </div>
                 <div className="menu-item-text">
-                  <div className="menu-item-title">AI Review</div>
+                  <div className="menu-item-title">Resume review</div>
                   <div className="menu-item-desc">ATS score, strengths, and improvements</div>
                 </div>
               </button>
@@ -303,12 +295,12 @@ export default function App() {
                   setIsTailorOpen(true);
                 }}
               >
-                <div className="menu-item-icon" style={{ color: '#38bdf8', background: 'rgba(56, 189, 248, 0.12)' }}>
+                <div className="menu-item-icon">
                   <Target size={16} />
                 </div>
                 <div className="menu-item-text">
-                  <div className="menu-item-title">Tailor to JD</div>
-                  <div className="menu-item-desc">Match keywords against job description</div>
+                  <div className="menu-item-title">Tailor to a job</div>
+                  <div className="menu-item-desc">Compare your resume with a job description</div>
                 </div>
               </button>
 
@@ -317,6 +309,7 @@ export default function App() {
               <button
                 type="button"
                 className="menu-item"
+                disabled={!hasData}
                 onClick={() => {
                   setIsMenuOpen(false);
                   handleExportDocx();
@@ -326,7 +319,7 @@ export default function App() {
                   <FileText size={16} />
                 </div>
                 <div className="menu-item-text">
-                  <div className="menu-item-title">DOCX</div>
+                  <div className="menu-item-title">Export Word</div>
                   <div className="menu-item-desc">Download editable Microsoft Word document</div>
                 </div>
               </button>
@@ -334,17 +327,18 @@ export default function App() {
               <button
                 type="button"
                 className="menu-item"
+                disabled={!hasData}
                 onClick={() => {
                   setIsMenuOpen(false);
                   handleShareLink();
                 }}
               >
-                <div className="menu-item-icon" style={{ color: shareCopied ? '#10b981' : undefined }}>
-                  {shareCopied ? <Check size={16} /> : <Share2 size={16} />}
+                <div className="menu-item-icon">
+                  <Share2 />
                 </div>
                 <div className="menu-item-text">
-                  <div className="menu-item-title">{shareCopied ? 'Link Copied!' : 'Share'}</div>
-                  <div className="menu-item-desc">Copy public share link for any device</div>
+                  <div className="menu-item-title">Share</div>
+                  <div className="menu-item-desc">Copy a public link to this version</div>
                 </div>
               </button>
             </div>
@@ -353,10 +347,10 @@ export default function App() {
         </div>
       </header>
 
-      <div className="workspace-split">
+      <div className="workspace-split" ref={editor}>
+        <StepIndicator currentStep={currentStep} setCurrentStep={setCurrentStep} completion={completion} />
         <section className="editor-pane no-print">
-          <StepIndicator currentStep={currentStep} setCurrentStep={setCurrentStep} completion={completion} />
-          <div className="form-scroll-container">
+          <div className="form-scroll-container" key={currentStep}>
             <FormSteps
               currentStep={currentStep}
               resumeData={resumeData}
@@ -377,56 +371,43 @@ export default function App() {
             <button
               type="button"
               className="btn-primary"
-              disabled={currentStep === 7}
-              onClick={() => setCurrentStep((s) => Math.min(7, s + 1))}
+              disabled={currentStep === 7 && (!hasData || isExportingPdf)}
+              onClick={currentStep === 7 ? handleDownloadPdf : () => setCurrentStep(currentStep + 1)}
             >
-              Next Step <ChevronRight size={16} />
+              {currentStep === 7 ? 'Export PDF' : <>Next <ChevronRight /></>}
             </button>
           </footer>
         </section>
 
         <section className="preview-pane">
-          <div className="preview-section-header">
-            <Sparkles size={14} /> Live A4 Resume Preview
+          <div className="preview-section-header no-print">
+            <span>{hasData ? 'Live preview' : 'Example resume'}</span>
+            <span>{resumeData.meta.template} · A4</span>
           </div>
-          <ResumePreview resumeData={resumeData} />
+          {!hasData && <p className="example-note no-print">Start typing or import a PDF to replace this example</p>}
+          <ResumePreview resumeData={resumeData} currentStep={currentStep} example={!hasData} />
         </section>
       </div>
 
-      <ImportPdfModal
-        isOpen={isImportOpen}
-        onClose={() => setIsImportOpen(false)}
-        onImport={handleImportParsedResume}
-      />
-      <AiFeedbackModal isOpen={isAiOpen} onClose={() => setIsAiOpen(false)} resumeData={resumeData} setCurrentStep={setCurrentStep} />
-      <TailorModal isOpen={isTailorOpen} onClose={() => setIsTailorOpen(false)} resumeData={resumeData} updateSection={updateSection} />
-
-      {/* Direct Download Toast */}
-      {downloadSuccessToast && (
-        <div
-          style={{
-            position: 'fixed',
-            bottom: '24px',
-            right: '24px',
-            background: '#0f172a',
-            border: '1px solid #10b981',
-            borderRadius: '8px',
-            padding: '12px 18px',
-            color: '#f8fafc',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '10px',
-            boxShadow: '0 10px 25px rgba(0,0,0,0.5)',
-            zIndex: 9999,
-            fontSize: '0.85rem'
-          }}
-        >
-          <Check size={18} style={{ color: '#10b981' }} />
-          <span>
-            {downloadSuccessToast} with clickable hyperlinks!
-          </span>
-        </div>
+      {isImportOpen && (
+        <React.Suspense fallback={<div role="status" className="toast">Opening PDF import…</div>}>
+          <ImportPdfModal isOpen onClose={() => setIsImportOpen(false)} onImport={handleImportParsedResume} />
+        </React.Suspense>
       )}
+      {isAiOpen && (
+        <AiFeedbackModal
+          isOpen
+          onTailor={() => { setIsAiOpen(false); setIsTailorOpen(true); }}
+          onClose={() => setIsAiOpen(false)}
+          resumeData={resumeData}
+          setCurrentStep={setCurrentStep}
+        />
+      )}
+      {isTailorOpen && (
+        <TailorModal isOpen onClose={() => setIsTailorOpen(false)} resumeData={resumeData} updateSection={updateSection} />
+      )}
+
+      {notice && <div role="status" className="toast">{notice}</div>}
     </div>
   );
 }

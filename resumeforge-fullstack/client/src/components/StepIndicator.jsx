@@ -1,7 +1,7 @@
 import React from 'react';
-import { User, GraduationCap, Briefcase, Wrench, FolderGit2, Palette, Trophy, Award } from 'lucide-react';
+import { Check, User, GraduationCap, Briefcase, Wrench, FolderGit2, Palette, Trophy, Award } from 'lucide-react';
 
-const STEPS = [
+export const STEPS = [
   { id: 0, label: 'Personal', icon: User },
   { id: 1, label: 'Education', icon: GraduationCap },
   { id: 2, label: 'Experience', icon: Briefcase },
@@ -14,36 +14,30 @@ const STEPS = [
 
 export default function StepIndicator({ currentStep, setCurrentStep, completion }) {
   return (
-    <div className="step-indicator-wrapper">
+    <nav className="step-indicator-wrapper no-print" aria-label="Resume sections">
       <div className="completion-header">
-        <span className="completion-label">Resume Completeness</span>
-        <span className="completion-badge">{completion}%</span>
+        <span>Core sections</span><span>{completion.completed} / 5</span>
       </div>
       <div className="progress-track">
-        <div className="progress-fill" style={{ width: `${completion}%` }} />
+        <div className="progress-fill" style={{ transform: `scaleX(${completion.percent / 100})` }} />
       </div>
-
-      <div className="steps-nav" role="tablist">
-        {STEPS.map((step) => {
-          const IconComponent = step.icon;
-          const isActive = currentStep === step.id;
-          const isCompleted = currentStep > step.id;
-
-          return (
-            <button
-              key={step.id}
-              type="button"
-              onClick={() => setCurrentStep(step.id)}
-              className={`step-tab ${isActive ? 'active' : ''} ${isCompleted ? 'completed' : ''}`}
-            >
-              <div className="step-icon-circle">
-                <IconComponent size={16} />
-              </div>
-              <span className="step-tab-label">{step.label}</span>
+      <select aria-label="Go to section" value={currentStep} onChange={e => setCurrentStep(Number(e.target.value))}>
+        {STEPS.map(({ id, label }) => (
+          <option key={id} value={id}>{label}{completion.sections[id] ? ' · Filled' : ''}</option>
+        ))}
+      </select>
+      <div className="steps-nav">
+        {STEPS.map(({ id, label, icon: Icon }) => (
+          <React.Fragment key={id}>
+            {id === 5 && <span className="nav-label">Optional</span>}
+            <button type="button" className="step-tab" aria-current={id === currentStep ? 'step' : undefined}
+              onClick={() => setCurrentStep(id)}>
+              <Icon />{label}
+              {completion.sections[id] && <Check aria-label="Filled" className="filled" />}
             </button>
-          );
-        })}
+          </React.Fragment>
+        ))}
       </div>
-    </div>
-  );
+    </nav>
+  )
 }

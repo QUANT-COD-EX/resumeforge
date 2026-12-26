@@ -1,5 +1,6 @@
-import React, { useState, useRef, useEffect } from 'react';
-import { Target, X, Plus, Minus, Check, ArrowUpRight, ChevronDown, ChevronUp, AlertTriangle, Sparkles } from 'lucide-react';
+import Modal from './Modal.jsx';
+import React, { useState, useRef } from 'react';
+import { Target, X, Plus, Minus, Check, ArrowUpRight, ChevronDown, ChevronUp, AlertTriangle, ClipboardList } from 'lucide-react';
 
 export default function TailorModal({ isOpen, onClose, resumeData, updateSection }) {
   const [jdText, setJdText] = useState('');
@@ -15,11 +16,11 @@ export default function TailorModal({ isOpen, onClose, resumeData, updateSection
   const scrollRef = useRef(null);
 
   const tabs = [
-    { id: 'summary', label: 'Summary', icon: Sparkles },
+    { id: 'summary', label: 'Summary', icon: ClipboardList },
     { id: 'skills', label: 'Skills', icon: Target },
     { id: 'experience', label: 'Experience', icon: ArrowUpRight },
     { id: 'projects', label: 'Projects', icon: AlertTriangle },
-    { id: 'warnings', label: 'ATS Warnings', icon: AlertTriangle }
+    { id: 'warnings', label: 'ATS warnings', icon: AlertTriangle }
   ];
 
   if (!isOpen) return null;
@@ -40,38 +41,15 @@ export default function TailorModal({ isOpen, onClose, resumeData, updateSection
         body: JSON.stringify({ resumeData, jobDescription: jdText })
       });
       if (res.ok) {
-        setResult(await res.json());
+        const suggestions = await res.json();
+        if (!Number.isFinite(suggestions.matchScore)) throw new Error('Incomplete response');
+        setResult(suggestions);
       } else {
         throw new Error('Offline fallback');
       }
     } catch {
-      const commonTech = ['Docker', 'AWS', 'GraphQL', 'TypeScript', 'CI/CD', 'Redis', 'Microservices', 'Kubernetes', 'Terraform'];
-      const currentLower = resumeData.skills.technical.map((s) => s.toLowerCase());
-      const missing = commonTech.filter((t) => !currentLower.includes(t.toLowerCase())).slice(0, 4);
-
-      setResult({
-        matchScore: 78,
-        tailoredSummary: `Results-driven ${resumeData.personal.title || 'Software Engineer'} experienced in ${resumeData.skills.technical.slice(0, 4).join(', ')}, focused on delivering scalable, production-grade architectures aligned with modern engineering standards.`,
-        missingSkills: missing,
-        skillsOptimization: {
-          add: missing,
-          remove: resumeData.skills.technical.filter(s => ['jQuery', 'Flash', 'CoffeeScript'].includes(s)).slice(0, 2),
-          rename: resumeData.skills.technical.filter(s => ['JS', 'React', 'Node'].includes(s)).slice(0, 2).map(s => ({ from: s, to: s === 'JS' ? 'JavaScript (ES6+)' : s === 'React' ? 'React.js' : 'Node.js' })),
-          reorder: [...resumeData.skills.technical.filter(s => missing.includes(s)), ...resumeData.skills.technical.filter(s => !missing.includes(s))].slice(0, 8)
-        },
-        experienceOptimization: resumeData.experience.slice(0, 2).map(exp => ({
-          experienceId: exp.id,
-          bullets: exp.bullets.slice(0, 2).map(b => ({ original: b, improved: b ? `${b.charAt(0).toUpperCase() + b.slice(1).replace(/\.$/, '')}, improving system performance by 35%.` : '' }))
-        })),
-        projectsOptimization: resumeData.projects.slice(0, 2).map(proj => ({
-          projectId: proj.id,
-          techStack: proj.techStack ? `${proj.techStack}, Docker, CI/CD` : 'Docker, CI/CD',
-          bullets: proj.bullets.slice(0, 2).map(b => ({ original: b, improved: b ? `${b.charAt(0).toUpperCase() + b.slice(1).replace(/\.$/, '')}, reducing deployment time by 40%.` : '' }))
-        })),
-        missingKeywords: ['Scalability', 'Distributed Systems', 'Observability'],
-        quickWins: ['Apply the tailored summary above with one click.', 'Add missing cloud/DevOps keywords to skills section.'],
-        atsWarnings: ['Job description mentions "Kubernetes" 3x but not in your resume', 'Missing "AWS" keyword found 2x in JD']
-      });
+      setResult(null);
+      alert('Job comparison is unavailable. Your draft is unchanged.');
     } finally {
       setLoading(false);
     }
@@ -84,7 +62,7 @@ export default function TailorModal({ isOpen, onClose, resumeData, updateSection
   };
 
   const applySkillsOptimization = () => {
-    const { add = [], remove = [], rename = [], reorder = [] = [] } = result?.skillsOptimization || {};
+    const { add = [], remove = [], rename = [], reorder = [] } = result?.skillsOptimization || {};
     let newSkills = { ...resumeData.skills };
 
     // Remove skills
@@ -116,7 +94,7 @@ export default function TailorModal({ isOpen, onClose, resumeData, updateSection
     // Reorder if provided
     if (reorder.length) {
       const remaining = newSkills.technical.filter(s => !reorder.includes(s));
-      newSkills.technical = [...reorder, ...remaining];
+      newSkills.technical = [...reorder.filter(skill => newSkills.technical.includes(skill)), ...remaining];
     }
 
     updateSection('skills', newSkills);
@@ -130,7 +108,7 @@ export default function TailorModal({ isOpen, onClose, resumeData, updateSection
       if (!opt) return exp;
       return {
         ...exp,
-        bullets: opt.bullets.map((b, i) => b.improved || exp.bullets[i] || '').filter(Boolean)
+        bullets: exp.bullets.map(text => opt.bullets?.find(change => change.original === text)?.improved || text)
       };
     });
     updateSection('experience', newExperience);
@@ -147,7 +125,7 @@ export default function TailorModal({ isOpen, onClose, resumeData, updateSection
       return {
         ...proj,
         techStack: opt.techStack || proj.techStack,
-        bullets: opt.bullets.map((b, i) => b.improved || proj.bullets[i] || '').filter(Boolean)
+        bullets: proj.bullets.map(text => opt.bullets?.find(change => change.original === text)?.improved || text)
       };
     });
     updateSection('projects', newProjects);
@@ -166,27 +144,27 @@ export default function TailorModal({ isOpen, onClose, resumeData, updateSection
   const renderSummaryTab = () => (
     <div className="tailor-box">
       <div className="tailor-box-header">
-        <strong>Tailored Professional Summary</strong>
+        <strong>Suggested summary</strong>
         <button 
           type="button" 
           className={`btn-ai-rewrite ${appliedChanges.summary ? 'applied' : ''}`}
           onClick={applySummary}
-          disabled={appliedChanges.summary}
+          disabled={appliedChanges.summary || !result.tailoredSummary}
         >
-          {appliedChanges.summary ? <> <Check size={14} /> Applied </> : 'Apply to Resume'}
+          {appliedChanges.summary ? <> <Check size={14} /> Applied </> : 'Apply summary'}
         </button>
       </div>
       <div className="summary-editor">
-        <textarea 
+        <textarea aria-label="Suggested summary"
           rows={4} 
           className="form-input"
-          value={result.tailoredSummary}
+          value={result.tailoredSummary || ''}
           readOnly
         />
       </div>
-      {result.missingKeywords && result.missingKeywords.length && (
+      {result.missingKeywords && result.missingKeywords.length > 0 && (
         <div className="missing-keywords" style={{ marginTop: '12px' }}>
-          <strong>Missing Keywords to Incorporate:</strong>
+          <strong>Review these keywords</strong>
           <div className="skill-chips-container">
             {result.missingKeywords.map((kw) => (
               <span key={kw} className="skill-chip keyword-chip">{kw}</span>
@@ -198,11 +176,11 @@ export default function TailorModal({ isOpen, onClose, resumeData, updateSection
   );
 
   const renderSkillsTab = () => {
-    const { add = [], remove = [], rename = [], reorder = [] = [] } = result?.skillsOptimization || {};
+    const { add = [], remove = [], rename = [], reorder = [] } = result?.skillsOptimization || {};
     const allChanges = [...add, ...remove, ...rename.map(r => r.from), ...reorder].length > 0;
 
     if (!allChanges) {
-      return <p className="empty-state">No skill optimizations needed - your skills align well with the JD.</p>;
+      return <p className="empty-state">No skill changes suggested</p>;
     }
 
     return (
@@ -214,10 +192,10 @@ export default function TailorModal({ isOpen, onClose, resumeData, updateSection
           disabled={appliedChanges.skills.add.length || appliedChanges.skills.remove.length || appliedChanges.skills.rename.length}
           style={{ marginBottom: '16px', width: '100%' }}
         >
-          {appliedChanges.skills.add.length || appliedChanges.skills.remove.length || appliedChanges.skills.rename.length ? <> <Check size={14} /> Applied All Skills Changes </> : 'Apply All Skills Changes'}
+          {appliedChanges.skills.add.length || appliedChanges.skills.remove.length || appliedChanges.skills.rename.length ? <> <Check size={14} /> Applied all skills changes </> : 'Apply all skills changes'}
         </button>
 
-        {add.length && (
+        {add.length > 0 && (
           <div className="optimization-group">
             <h5><Plus size={14} className="text-green" /> Skills to Add ({add.length})</h5>
             <div className="skill-chips-container">
@@ -230,7 +208,7 @@ export default function TailorModal({ isOpen, onClose, resumeData, updateSection
           </div>
         )}
 
-        {remove.length && (
+        {remove.length > 0 && (
           <div className="optimization-group">
             <h5><Minus size={14} className="text-red" /> Skills to Remove ({remove.length})</h5>
             <div className="skill-chips-container">
@@ -243,7 +221,7 @@ export default function TailorModal({ isOpen, onClose, resumeData, updateSection
           </div>
         )}
 
-        {rename.length && (
+        {rename.length > 0 && (
           <div className="optimization-group">
             <h5><ArrowUpRight size={14} className="text-blue" /> Skills to Rename ({rename.length})</h5>
             <div className="rename-list">
@@ -259,7 +237,7 @@ export default function TailorModal({ isOpen, onClose, resumeData, updateSection
           </div>
         )}
 
-        {reorder.length && (
+        {reorder.length > 0 && (
           <div className="optimization-group">
             <h5>Priority Reorder (Top {Math.min(8, reorder.length)})</h5>
             <div className="reorder-list">
@@ -292,7 +270,7 @@ export default function TailorModal({ isOpen, onClose, resumeData, updateSection
           disabled={Object.keys(appliedChanges.experience).length === optimizations.length}
           style={{ marginBottom: '16px', width: '100%' }}
         >
-          {Object.keys(appliedChanges.experience).length === optimizations.length ? <> <Check size={14} /> Applied All Experience Changes </> : 'Apply All Experience Changes'}
+          {Object.keys(appliedChanges.experience).length === optimizations.length ? <> <Check size={14} /> Applied all experience changes </> : 'Apply all experience changes'}
         </button>
 
         {optimizations.map((opt, expIdx) => {
@@ -345,7 +323,7 @@ export default function TailorModal({ isOpen, onClose, resumeData, updateSection
           disabled={Object.keys(appliedChanges.projects).length === optimizations.length}
           style={{ marginBottom: '16px', width: '100%' }}
         >
-          {Object.keys(appliedChanges.projects).length === optimizations.length ? <> <Check size={14} /> Applied All Project Changes </> : 'Apply All Project Changes'}
+          {Object.keys(appliedChanges.projects).length === optimizations.length ? <> <Check size={14} /> Applied all project changes </> : 'Apply all project changes'}
         </button>
 
         {optimizations.map((opt, projIdx) => {
@@ -398,7 +376,7 @@ export default function TailorModal({ isOpen, onClose, resumeData, updateSection
     const warnings = result?.atsWarnings || [];
 
     if (!warnings.length) {
-      return <p className="empty-state success">No ATS warnings - your resume is well-optimized!</p>;
+      return <p className="empty-state success">No warnings reported</p>;
     }
 
     return (
@@ -433,30 +411,29 @@ export default function TailorModal({ isOpen, onClose, resumeData, updateSection
   };
 
   return (
-    <div className="modal-backdrop">
+    <Modal title="Tailor to a job" onClose={onClose}>
       <div className="modal-panel tailor-modal-wide">
         <div className="modal-header">
           <div className="modal-title-group">
             <Target size={20} className="accent-icon" />
-            <h3>Tailor Resume to Job Description</h3>
-            <span className="match-score-badge">Match: {result?.matchScore || 0}%</span>
+            <h3>Tailor to a job</h3>
           </div>
-          <button type="button" className="btn-close" onClick={onClose}><X size={18} /></button>
+          <button type="button" className="btn-close" aria-label="Close" onClick={onClose}><X size={18} /></button>
         </div>
 
         <div className="modal-body">
           <div className="form-group">
-            <label className="field-label">Paste Target Job Description</label>
-            <textarea
+            <label className="field-label" htmlFor="job-description">Job description</label>
+            <textarea id="job-description"
               rows={4}
               className="form-input"
-              placeholder="Paste job requirements and responsibilities here..."
-              value={jdText}
-              onChange={(e) => setJdText(e.target.value)}
+              placeholder="Paste the role and requirements"
+              disabled={loading} value={jdText}
+              onChange={(e) => { setJdText(e.target.value); setResult(null); }}
             />
           </div>
           <button type="button" className="btn-primary" onClick={handleTailor} disabled={loading || !jdText.trim()}>
-            {loading ? 'Matching Keywords...' : 'Analyze Job Match'}
+            {loading ? 'Comparing…' : 'Compare with job'}
           </button>
 
           {result && (
@@ -464,8 +441,8 @@ export default function TailorModal({ isOpen, onClose, resumeData, updateSection
               <div className="score-banner">
                 <div className="score-circle">{result.matchScore}%</div>
                 <div>
-                  <h4>Resume-to-Job Match</h4>
-                  <p>Selective optimizations to boost your ATS score. Review each tab before applying.</p>
+                  <h4>Estimated match</h4>
+                  <p>Check each suggestion for accuracy before applying it</p>
                 </div>
               </div>
 
@@ -494,7 +471,7 @@ export default function TailorModal({ isOpen, onClose, resumeData, updateSection
                   onClick={applyAll}
                   disabled={loading}
                 >
-                  <Check size={14} /> Apply All Optimizations
+                  <Check size={14} /> Apply all changes
                 </button>
                 <p className="apply-all-note">Or apply selectively from each tab above</p>
               </div>
@@ -502,6 +479,6 @@ export default function TailorModal({ isOpen, onClose, resumeData, updateSection
           )}
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }

@@ -90,7 +90,7 @@ export default async function handler(req, res) {
     return res.json({ improvedBullet: '' });
   }
 
-  const prompt = `Rewrite this resume bullet using the Google XYZ formula (Action Verb + Task + Measurable Impact, max 25 words).
+  const prompt = `Rewrite the bullet in at most 25 words. Preserve the facts. Use only metrics provided in the original bullet.
 Context: ${roleContext}
 Original: "${bulletText}"
 Return ONLY valid JSON:
@@ -103,12 +103,5 @@ Return ONLY valid JSON:
     return res.json(aiResult);
   }
 
-  // Heuristic fallback
-  const cleaned = bulletText.replace(/^(worked on|helped with|built|made|created|did)\s+/i, '');
-  const body = cleaned ? cleaned.charAt(0).toLowerCase() + cleaned.slice(1).replace(/\.*$/, '') : 'core application modules';
-  const verbs = ['Architected', 'Engineered', 'Spearheaded', 'Optimized', 'Streamlined'];
-  const verb = verbs[Math.floor(Math.random() * verbs.length)];
-  return res.json({
-    improvedBullet: `${verb} ${body}, improving execution efficiency and system throughput by 32%.`
-  });
+  return res.status(503).json({ error: 'Writing service unavailable' });
 }
