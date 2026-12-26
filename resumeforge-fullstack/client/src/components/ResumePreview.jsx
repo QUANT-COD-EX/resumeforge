@@ -57,7 +57,9 @@ export default function ResumePreview({ resumeData, currentStep, example }) {
     const viewport = viewportRef.current;
     const nodes = viewport.querySelectorAll('h1, h2, h3, .minimal-label');
     const heading = Array.from(nodes).find(node =>
-      (currentStep === 0 && node.tagName === 'H1') || headings[currentStep]?.test(node.textContent)
+      (currentStep === 0 && node.tagName === 'H1') ||
+      (currentStep === 5 && node.textContent === resumeData.meta.achievementHeading) ||
+      headings[currentStep]?.test(node.textContent)
     );
     viewport.style.setProperty('--margin-y', heading
       ? (heading.getBoundingClientRect().top - viewport.getBoundingClientRect().top) + 'px'

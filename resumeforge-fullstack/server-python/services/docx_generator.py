@@ -45,7 +45,7 @@ def build_resume_docx(resume_data: dict) -> bytes:
     # Achievements
     achievements = resume_data.get("achievements", [])
     if achievements:
-        doc.add_heading("Achievements", level=2)
+        doc.add_heading(resume_data.get("meta", {}).get("achievementHeading") or "Achievements", level=2)
         for ach in achievements:
             title = ach.get('title', '')
             date = ach.get('date', '')
@@ -82,9 +82,13 @@ def build_resume_docx(resume_data: dict) -> bytes:
                 run = p.add_run(link)
                 run.font.color.rgb = None
 
-    for edu in resume_data.get("education", []):
+    education = resume_data.get("education", [])
+    if education:
         doc.add_heading("Education", level=2)
-        doc.add_paragraph(f"{edu.get('degree', '')}, {edu.get('institution', '')} ({edu.get('startDate', '')} - {edu.get('endDate', '')})")
+        for edu in education:
+            school = ", ".join(filter(None, [edu.get("degree"), edu.get("institution"), edu.get("university")]))
+            dates = " - ".join(filter(None, [edu.get("startDate"), edu.get("endDate")]))
+            doc.add_paragraph(" · ".join(filter(None, [school, dates, edu.get("gpa")])))
 
     skills = resume_data.get("skills", {})
     all_skills = skills.get("technical", []) + skills.get("tools", []) + skills.get("soft", [])

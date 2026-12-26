@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
 import { RotateCcw, Plus, Trash2 } from 'lucide-react';
 import BulletEditor from './BulletEditor.jsx';
+import { isTechnicalTemplate } from './ResumePage.jsx';
 import TemplatePicker from './TemplatePicker.jsx';
 
 export default function FormSteps({ currentStep, resumeData, updateSection, resetSection }) {
+  const isTechnical = isTechnicalTemplate(resumeData.meta.template);
   const [skillInputs, setSkillInputs] = useState({ technical: '', tools: '', soft: '' });
 
   const renderPersonalStep = () => {
@@ -113,6 +115,12 @@ export default function FormSteps({ currentStep, resumeData, updateSection, rese
                 <label className="field-label" htmlFor={`entry-14-${idx}`}>CGPA / Score</label>
                 <input id={`entry-14-${idx}`} type="text" className="form-input" value={edu.gpa} onChange={(e) => updateEdu(idx, 'gpa', e.target.value)} />
               </div>
+              {isTechnical && (
+                <div className="form-group">
+                  <label className="field-label" htmlFor={`university-${idx}`}>Affiliated university</label>
+                  <input id={`university-${idx}`} className="form-input" value={edu.university || ''} onChange={e => updateEdu(idx, 'university', e.target.value)} />
+                </div>
+              )}
             </div>
           </div>
         ))}
@@ -301,6 +309,14 @@ export default function FormSteps({ currentStep, resumeData, updateSection, rese
             <RotateCcw size={14} /> Reset
           </button>
         </div>
+        {isTechnical && (
+          <div className="form-group">
+            <label className="field-label" htmlFor="achievement-heading">Section heading</label>
+            <input id="achievement-heading" className="form-input" placeholder="Achievements"
+              value={resumeData.meta.achievementHeading || ''}
+              onChange={e => updateSection('meta', { ...resumeData.meta, achievementHeading: e.target.value })} />
+          </div>
+        )}
         {achievements.map((ach, idx) => (
           <div key={ach.id} className="repeater-card">
             <div className="repeater-card-header">

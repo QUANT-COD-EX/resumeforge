@@ -1,4 +1,5 @@
 import React from 'react';
+import TechnicalTemplate from '../resume-templates/TechnicalTemplate.jsx';
 import ModernTemplate from '../resume-templates/ModernTemplate.jsx';
 import ClassicTemplate from '../resume-templates/ClassicTemplate.jsx';
 import MinimalTemplate from '../resume-templates/MinimalTemplate.jsx';
@@ -23,9 +24,22 @@ export const exampleResume = {
   achievements: [], certifications: []
 }
 
-const layouts = { modern: ModernTemplate, classic: ClassicTemplate, minimal: MinimalTemplate, creative: CreativeTemplate }
+export const templates = [
+  { id: 'meridian', name: 'Meridian', description: 'Teal rules, split header and education first', Layout: TechnicalTemplate },
+  { id: 'folio', name: 'Folio', description: 'Centered serif heading and double rules', Layout: TechnicalTemplate },
+  { id: 'margin', name: 'Margin', description: 'Blue section labels in a narrow column', Layout: TechnicalTemplate },
+  { id: 'outline', name: 'Outline', description: 'Compact monochrome with dates on the left', Layout: TechnicalTemplate },
+  { id: 'modern', name: 'Modern', description: 'Two columns with a dark sidebar', Layout: ModernTemplate },
+  { id: 'classic', name: 'Classic', description: 'One column with serif headings', Layout: ClassicTemplate },
+  { id: 'minimal', name: 'Minimal', description: 'Section names in the left margin', Layout: MinimalTemplate },
+  { id: 'creative', name: 'Creative', description: 'Blue masthead and grouped skills', Layout: CreativeTemplate }
+]
+
+export function isTechnicalTemplate(id) {
+  return templates.some(item => item.id === id && item.Layout === TechnicalTemplate)
+}
 
 export default function ResumePage({ template, data }) {
-  const Layout = layouts[template] || ModernTemplate
-  return <Layout data={data} />
+  const Layout = templates.find(item => item.id === template)?.Layout || ModernTemplate
+  return <Layout data={data} template={template} />
 }

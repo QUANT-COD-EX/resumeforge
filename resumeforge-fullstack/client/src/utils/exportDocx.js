@@ -1,6 +1,6 @@
 import { Document, Paragraph, TextRun, ExternalHyperlink, HeadingLevel } from 'docx'
 
-export function createResumeDocument({ personal, experience, education, projects, skills, achievements = [], certifications = [] }) {
+export function createResumeDocument({ meta, personal, experience, education, projects, skills, achievements = [], certifications = [] }) {
   const children = []
   const join = (...parts) => parts.filter(Boolean).join('  ·  ')
   const dates = item => [item.startDate, item.endDate].filter(Boolean).join(' – ')
@@ -33,9 +33,9 @@ export function createResumeDocument({ personal, experience, education, projects
   line(personal.summary)
   group('Experience', experience, e => join(e.role, e.company, dates(e)))
   group('Projects', projects, p => join(p.name, p.techStack))
-  group('Achievements', achievements, a => join(a.title, a.date))
+  group(meta?.achievementHeading || 'Achievements', achievements, a => join(a.title, a.date))
   group('Certifications', certifications, c => join(c.name, c.issuer, c.date))
-  group('Education', education, e => join(e.degree, e.institution, dates(e), e.gpa))
+  group('Education', education, e => join(e.degree, e.institution, e.university, dates(e), e.gpa))
   const keywords = Object.values(skills).flat().filter(Boolean)
   if (keywords.length) {
     line('Skills', HeadingLevel.HEADING_1)

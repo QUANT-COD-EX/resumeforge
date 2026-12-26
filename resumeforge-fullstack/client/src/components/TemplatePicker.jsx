@@ -1,18 +1,11 @@
 import React from 'react'
 import { Check } from 'lucide-react'
-import ResumePage, { exampleResume } from './ResumePage.jsx'
-
-const templates = [
-  ['modern', 'Modern', 'Two columns with a dark sidebar'],
-  ['classic', 'Classic', 'One column with serif headings'],
-  ['minimal', 'Minimal', 'Section names in the left margin'],
-  ['creative', 'Creative', 'Blue masthead and grouped skills']
-]
+import ResumePage, { exampleResume, templates } from './ResumePage.jsx'
 
 export default function TemplatePicker({ selectedTemplate, onSelect }) {
   return (
     <div className="template-picker-grid">
-      {templates.map(([id, name, description]) => (
+      {templates.map(({ id, name, description }) => (
         <button key={id} type="button" className="template-card"
           aria-pressed={selectedTemplate === id} onClick={() => onSelect(id)}>
           <div className="template-thumbnail" aria-hidden="true" inert="">
