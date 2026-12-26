@@ -1,55 +1,97 @@
-import os
+"""Bounded provider failover for the FastAPI and Python serverless routes."""
 import json
-import re
-from groq import Groq
-import google.generativeai as genai
+import os
+from http.client import HTTPException
+from urllib.error import HTTPError
+from urllib.parse import quote
+from urllib.request import Request, urlopen
 
-def _extract_json(raw_text: str) -> dict:
-    cleaned = raw_text.strip()
-    fence = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", cleaned, re.DOTALL)
-    if fence:
-        cleaned = fence.group(1)
+
+def _providers():
+    groq = os.getenv("GROQ_API_KEY", "").strip()
+    gemini = os.getenv("GEMINI_API_KEY", "").strip()
+    model = os.getenv("GROQ_MODEL", "").strip() or "openai/gpt-oss-120b"
+    flash = os.getenv("GEMINI_MODEL", "").strip() or "gemini-3.5-flash-lite"
+    order = [("Groq", groq, model), ("Gemini", gemini, flash)]
+    if os.getenv("AI_PRIMARY_PROVIDER", "").strip().lower() == "gemini":
+        order.reverse()
+    if model != "llama-3.3-70b-versatile":
+        order.append(("Groq", groq, "llama-3.3-70b-versatile"))
+    return order
+
+
+def _request(name, key, model, prompt):
+    headers = {"Content-Type": "application/json"}
+    if name == "Groq":
+        url = "https://api.groq.com/openai/v1/chat/completions"
+        headers["Authorization"] = "Bearer " + key
+        body = {
+            "model": model,
+            "messages": [{"role": "user", "content": prompt}],
+            "response_format": {"type": "json_object"},
+        }
+        if model.startswith("openai/gpt-oss-"):
+            body["reasoning_effort"] = "low"
     else:
-        brace = re.search(r"\{.*\}", cleaned, re.DOTALL)
-        if brace:
-            cleaned = brace.group(0)
-    return json.loads(cleaned)
+        url = "https://generativelanguage.googleapis.com/v1beta/models/" + quote(model, safe="") + ":generateContent"
+        headers["x-goog-api-key"] = key
+        body = {
+            "contents": [{"parts": [{"text": prompt}]}],
+            "generationConfig": {"responseMimeType": "application/json"},
+        }
+    request = Request(url, data=json.dumps(body).encode(), headers=headers)
+    with urlopen(request, timeout=8) as response:
+        data = json.load(response)
+    if name == "Groq":
+        return data["choices"][0]["message"]["content"]
+    parts = data["candidates"][0]["content"]["parts"]
+    return "".join(part.get("text", "") for part in parts if not part.get("thought"))
 
-def generate_structured_json(prompt: str) -> dict:
-    groq_key = os.getenv("GROQ_API_KEY", "").strip()
-    gemini_key = os.getenv("GEMINI_API_KEY", "").strip()
-    errors = []
 
-    if groq_key and groq_key != "your_groq_api_key_here":
+def _valid(task, result):
+    if not isinstance(result, dict) or result.get("error"):
+        return False
+
+    def score(value, maximum=100):
+        return type(value) in (int, float) and 0 <= value <= maximum
+
+    def text(value):
+        return isinstance(value, str) and bool(value.strip())
+
+    def strings(field):
+        return isinstance(result.get(field), list) and all(text(item) for item in result[field])
+
+    if task == "feedback":
+        return (score(result.get("score"), 10) and strings("strengths") and strings("weaknesses")
+                and strings("improvements") and bool(result["improvements"]))
+    if task == "rewrite":
+        return text(result.get("improvedBullet"))
+    if task == "tailor":
+        return (score(result.get("matchScore")) and text(result.get("tailoredSummary"))
+                and strings("missingKeywords") and strings("quickWins") and strings("atsWarnings"))
+    if task == "ats":
+        sections = result.get("sectionScores")
+        checks = result.get("atsChecks")
+        return (score(result.get("overallScore")) and isinstance(sections, dict) and bool(sections)
+                and all(score(n) for n in sections.values()) and isinstance(checks, dict) and bool(checks))
+    return False
+
+
+def generate_structured_json(prompt: str, task: str) -> dict:
+    disabled = set()
+    for name, key, model in _providers():
+        if not key or name in disabled or key.lower() == f"your_{name.lower()}_api_key_here":
+            continue
         try:
-            client = Groq(api_key=groq_key)
-            completion = client.chat.completions.create(
-                model="llama-3.3-70b-versatile",
-                messages=[
-                    {"role": "system", "content": "Output strictly valid JSON only."},
-                    {"role": "user", "content": prompt}
-                ],
-                temperature=0.3,
-                response_format={"type": "json_object"}
-            )
-            parsed = _extract_json(completion.choices[0].message.content)
-            parsed["provider"] = "groq-llama-3.3-70b"
-            return parsed
-        except Exception as exc:
-            errors.append(f"Groq: {exc}")
-
-    if gemini_key and gemini_key != "your_gemini_api_key_here":
-        try:
-            genai.configure(api_key=gemini_key)
-            model = genai.GenerativeModel(
-                model_name="gemini-2.5-flash",
-                generation_config={"response_mime_type": "application/json", "temperature": 0.3}
-            )
-            response = model.generate_content(prompt)
-            parsed = _extract_json(response.text)
-            parsed["provider"] = "google-gemini-2.5-flash"
-            return parsed
-        except Exception as exc:
-            errors.append(f"Gemini: {exc}")
-
-    raise RuntimeError("No valid LLM keys configured or providers failed: " + " | ".join(errors))
+            raw = _request(name, key, model, prompt)
+            result = json.loads(raw[raw.index("{"):raw.rindex("}") + 1])
+            if _valid(task, result):
+                result["provider"] = f"{name} · {model}"
+                return result
+        except HTTPError as error:
+            if error.code == 401:
+                disabled.add(name)
+            error.close()
+        except (HTTPException, OSError, ValueError, KeyError, IndexError, TypeError, AttributeError):
+            continue
+    raise RuntimeError("AI service unavailable. Please try again later.")

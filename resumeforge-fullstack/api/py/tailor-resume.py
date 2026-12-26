@@ -9,7 +9,7 @@ class handler(BaseHTTPRequestHandler):
         length = int(self.headers.get('Content-Length', 0))
         body = json.loads(self.rfile.read(length))
         try:
-            result = generate_structured_json(build_tailor_prompt(body.get('resumeData', {}), body.get('jobDescription', '')))
+            result = generate_structured_json(build_tailor_prompt(body.get('resumeData', {}), body.get('jobDescription', '')), "tailor")
             self.send_response(200)
             self.send_header('Content-Type', 'application/json')
             self.end_headers()

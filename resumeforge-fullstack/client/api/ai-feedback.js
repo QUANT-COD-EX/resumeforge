@@ -1,147 +1,4 @@
-function extractJson(rawText) {
-  if (!rawText) return null;
-  const cleaned = rawText.trim();
-  const fence = cleaned.match(/```(?:json)?\s*(\{[\s\S]*?\})\s*```/);
-  if (fence) {
-    try { return JSON.parse(fence[1]); } catch {}
-  }
-  const brace = cleaned.match(/\{[\s\S]*\}/);
-  if (brace) {
-    try { return JSON.parse(brace[0]); } catch {}
-  }
-  try { return JSON.parse(cleaned); } catch {}
-  return null;
-}
-
-async function callLLM(prompt) {
-  const groqKey = (process.env.GROQ_API_KEY || '').trim();
-  const geminiKey = (process.env.GEMINI_API_KEY || '').trim();
-  const errors = [];
-
-  // 1. Try Groq (Primary)
-  if (groqKey && groqKey !== 'your_groq_api_key_here') {
-    let availableModels = [];
-    try {
-      const modelsRes = await fetch('https://api.groq.com/openai/v1/models', {
-        headers: { Authorization: `Bearer ${groqKey}` },
-        signal: AbortSignal.timeout(5000)
-      });
-      if (modelsRes.ok) {
-        const mData = await modelsRes.json();
-        const available = (mData.data || []).map((m) => m.id);
-        const preferences = [
-          'openai/gpt-oss-120b',
-          'llama-3.3-70b-versatile',
-          'llama-3.1-70b-versatile',
-          'llama3-70b-8192',
-          'openai/gpt-oss-20b',
-          'llama-3.1-8b-instant',
-          'llama3-8b-8192',
-          'mixtral-8x7b-32768',
-          'gemma2-9b-it'
-        ];
-        availableModels = preferences.filter((p) => available.includes(p));
-        if (availableModels.length === 0 && available.length > 0) {
-          availableModels = available.slice(0, 3);
-        }
-      }
-    } catch (e) {
-      errors.push(`Groq list models exception: ${e.message}`);
-    }
-
-    if (availableModels.length === 0) {
-      availableModels = ['llama-3.1-70b-versatile', 'llama3-70b-8192', 'llama3-8b-8192', 'mixtral-8x7b-32768'];
-    }
-
-    for (const model of availableModels) {
-      try {
-        const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${groqKey}`,
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({
-            model,
-            messages: [
-              {
-                role: 'system',
-                content: 'You are an elite executive technical recruiter. You provide strict, highly personalized, and honest resume reviews. Return strictly valid JSON only.'
-              },
-              { role: 'user', content: prompt }
-            ],
-            temperature: 0.2,
-            response_format: { type: 'json_object' }
-          }),
-          signal: AbortSignal.timeout(16000)
-        });
-
-        if (res.ok) {
-          const data = await res.json();
-          const text = data.choices?.[0]?.message?.content;
-          const parsed = extractJson(text);
-          if (parsed && (parsed.score || parsed.strengths)) {
-            parsed.provider = `Groq ${model}`;
-            return parsed;
-          }
-        } else {
-          const errText = await res.text();
-          errors.push(`Groq (${model}) HTTP ${res.status}: ${errText.slice(0, 150)}`);
-          console.error(`Groq (${model}) error:`, res.status, errText);
-        }
-      } catch (e) {
-        errors.push(`Groq (${model}): ${e.message}`);
-        console.error(`Groq (${model}) exception:`, e.message);
-      }
-    }
-  } else {
-    errors.push('GROQ_API_KEY not found in environment');
-  }
-
-  // 2. Try Gemini (Fallback)
-  if (geminiKey && geminiKey !== 'your_gemini_api_key_here') {
-    for (const model of ['gemini-1.5-flash', 'gemini-2.0-flash', 'gemini-1.5-pro']) {
-      try {
-        const res = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${geminiKey}`,
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              contents: [{ parts: [{ text: prompt }] }],
-              generationConfig: {
-                responseMimeType: 'application/json',
-                temperature: 0.2
-              }
-            }),
-            signal: AbortSignal.timeout(16000)
-          }
-        );
-
-        if (res.ok) {
-          const data = await res.json();
-          const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
-          const parsed = extractJson(text);
-          if (parsed && (parsed.score || parsed.strengths)) {
-            parsed.provider = `Google Gemini (${model})`;
-            return parsed;
-          }
-        } else {
-          const errText = await res.text();
-          errors.push(`Gemini (${model}) HTTP ${res.status}: ${errText.slice(0, 150)}`);
-          console.error(`Gemini (${model}) error:`, res.status, errText);
-        }
-      } catch (e) {
-        errors.push(`Gemini (${model}): ${e.message}`);
-        console.error(`Gemini (${model}) exception:`, e.message);
-      }
-    }
-  } else {
-    errors.push('GEMINI_API_KEY not found in environment');
-  }
-
-  return { error: 'All AI providers failed', debugErrors: errors };
-}
+import { callLLM } from '../server/ai.js'
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).end();
@@ -181,13 +38,17 @@ Return strictly valid JSON with this exact schema:
   ]
 }`;
 
-  const aiResult = await callLLM(prompt);
+  const aiResult = await callLLM('feedback', prompt);
 
-  if (aiResult && aiResult.score && !aiResult.error) {
+  if (aiResult) {
     return res.json(aiResult);
   }
 
-  // Heuristic fallback
+  return res.json(feedbackFallback(resumeData));
+}
+
+export function feedbackFallback(resumeData) {
+  const { personal = {}, experience = [], projects = [], skills = {} } = resumeData;
   const techSkills = skills.technical || [];
   const allBullets = [
     ...experience.flatMap((e) => e.bullets || []),
@@ -233,12 +94,11 @@ Return strictly valid JSON with this exact schema:
     'Run the Tailor to JD tool to inject role-specific keywords prior to final PDF export.'
   ];
 
-  return res.json({
+  return {
     score: calculatedScore,
-    provider: 'Heuristic Engine (Keys offline or redeploy pending on Vercel)',
-    debugErrors: aiResult?.debugErrors || [],
+    provider: 'Local checks',
     strengths: strengths.slice(0, 3),
     weaknesses: weaknesses.slice(0, 3),
     improvements
-  });
+  };
 }

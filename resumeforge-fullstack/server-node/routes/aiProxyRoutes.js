@@ -1,4 +1,8 @@
 import express from 'express';
+import feedback, { feedbackFallback } from '../../client/api/ai-feedback.js';
+import rewrite from '../../api/improve-line.js';
+import tailor from '../../api/tailor-resume.js';
+import analyze from '../../api/ats-analysis.js';
 import parseResume from '../../api/parse-resume.js';
 
 const router = express.Router();
@@ -7,7 +11,7 @@ const PYTHON_SERVICE_URL = process.env.PYTHON_SERVICE_URL || 'http://127.0.0.1:8
 
 async function forwardToPython(endpoint, payload) {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 18000);
+  const timeout = setTimeout(() => controller.abort(), 27000);
   try {
     const response = await fetch(`${PYTHON_SERVICE_URL}${endpoint}`, {
       method: 'POST',
@@ -15,6 +19,7 @@ async function forwardToPython(endpoint, payload) {
       body: JSON.stringify(payload),
       signal: controller.signal
     });
+    if (response.status === 503) return null;
     if (!response.ok) throw new Error(`Status ${response.status}`);
     return await response.json();
   } finally {
@@ -22,122 +27,25 @@ async function forwardToPython(endpoint, payload) {
   }
 }
 
-router.post('/ai-feedback', async (req, res) => {
-  try {
-    return res.json(await forwardToPython('/ai/feedback', req.body));
-  } catch {
-    const resumeData = req.body?.resumeData || {};
-    const skills = resumeData?.skills?.technical || [];
-    const hasNumbers = /\d+%|\d+x|\d+\+/.test(JSON.stringify(resumeData?.experience || []));
-    const score = Math.min(9.4, 6.8 + (hasNumbers ? 1.4 : 0) + (skills.length >= 5 ? 0.8 : 0)).toFixed(1);
-
-    return res.json({
-      score: Number(score),
-      strengths: [
-        'Well-structured A4 hierarchy with clear chronological progression.',
-        `Includes ${skills.length} relevant technical skills for ATS indexing.`
-      ],
-      weaknesses: [
-        hasNumbers
-          ? 'Summary could highlight domain-specific architecture scale more explicitly.'
-          : 'Experience and project bullets need concrete metrics (e.g., % latency reduction).'
-      ],
-      improvements: [
-        'Lead every bullet point with a high-impact past-tense verb (Architected, Engineered).',
-        'Run the Tailor to JD tool to inject exact role keywords prior to exporting PDF.'
-      ]
-    });
-  }
-});
-
-router.post('/improve-line', async (req, res) => {
-  try {
-    return res.json(await forwardToPython('/ai/improve-line', req.body));
-  } catch {
-    return res.status(503).json({ error: 'Writing service unavailable' });
-  }
-});
-
-router.post('/tailor-resume', async (req, res) => {
-  try {
-    return res.json(await forwardToPython('/ai/tailor-resume', req.body));
-  } catch {
-    return res.status(503).json({ error: 'Writing service unavailable' });
-  }
-});
-
-router.post('/ats-analysis', async (req, res) => {
-  try {
-    return res.json(await forwardToPython('/ai/ats-analysis', req.body));
-  } catch {
-    const resumeData = req.body?.resumeData || {};
-    const skills = resumeData?.skills?.technical || [];
-    const experience = resumeData?.experience || [];
-    const hasMetrics = JSON.stringify(experience).match(/\d+%|\d+x|\d+\+/);
-    const skillCount = skills.length;
-    const totalBullets = experience.reduce((acc, exp) => acc + (exp?.bullets?.length || 0), 0);
-    const bulletsWithMetrics = experience.reduce((acc, exp) => 
-      acc + (exp?.bullets?.filter((b) => /\d+%|\d+x|\d+\+/.test(b)).length || 0), 0);
-
-    return res.json({
-      overallScore: Math.min(95, 65 + (hasMetrics ? 15 : 0) + (skillCount >= 5 ? 10 : 0) + (totalBullets >= 3 ? 10 : 0)),
-      grade: 'B+',
-      sectionScores: {
-        personalInfo: resumeData?.personal?.fullName ? 90 : 40,
-        professionalSummary: resumeData?.personal?.summary ? 85 : 30,
-        experience: experience.length ? (hasMetrics ? 80 : 60) : 20,
-        projects: resumeData?.projects?.length ? 75 : 30,
-        education: resumeData?.education?.length ? 80 : 20,
-        skills: skillCount >= 5 ? 90 : 50,
-        achievements: resumeData?.achievements?.length ? 70 : 20,
-        certifications: resumeData?.certifications?.length ? 70 : 20
-      },
-      atsChecks: {
-        keywordDensity: {
-          score: skillCount >= 8 ? 85 : 60,
-          foundKeywords: skills.slice(0, 10),
-          missingHighValue: ['Docker', 'Kubernetes', 'AWS', 'CI/CD'].filter((k) => !skills.map((s) => s.toLowerCase()).includes(k.toLowerCase())),
-          overusedKeywords: []
-        },
-        formatCompatibility: { score: 95, issues: [], warnings: [] },
-        sectionCompleteness: {
-          score: [resumeData?.personal?.fullName, resumeData?.personal?.summary, experience.length, resumeData?.projects?.length, resumeData?.education?.length, skillCount >= 3].filter(Boolean).length / 6 * 100,
-          missingSections: [],
-          incompleteSections: []
-        },
-        actionVerbUsage: {
-          score: 70,
-          weakBullets: [],
-          strongBullets: []
-        },
-        quantifiableMetrics: {
-          score: totalBullets > 0 ? Math.round((bulletsWithMetrics / totalBullets) * 100) : 0,
-          bulletsWithMetrics,
-          totalBullets,
-          examples: []
-        },
-        contactInfo: {
-          score: [resumeData?.personal?.email, resumeData?.personal?.phone, resumeData?.personal?.location, resumeData?.personal?.linkedin].filter(Boolean).length / 4 * 100,
-          missing: []
-        }
-      },
-      strengths: [
-        'Clean A4 visual hierarchy with ATS-friendly section headers.',
-        `Strong technical keyword density (${skillCount} core technologies listed).`
-      ],
-      criticalIssues: hasMetrics ? [] : ['Add quantifiable metrics to experience bullets'],
-      recommendedFixes: [
-        { priority: 'HIGH', section: 'experience', issue: 'Add metrics to bullets', example: 'Increased throughput by 40%' },
-        { priority: 'MEDIUM', section: 'skills', issue: 'Add cloud/DevOps keywords', example: 'Docker, Kubernetes, AWS' }
-      ],
-      keywordGaps: {
-        forSoftwareEngineering: ['System Design', 'Microservices', 'Testing'],
-        forDevOps: ['Terraform', 'Prometheus', 'GitOps'],
-        forDataScience: ['MLOps', 'Feature Engineering', 'Model Deployment']
-      }
-    });
-  }
-});
+// If Python isn't running, use the same routes as the serverless deployment.
+// A 503 means Python already tried the configured providers. Avoid billing duplicate calls.
+for (const [route, endpoint, local] of [
+  ['/ai-feedback', '/ai/feedback', feedback],
+  ['/improve-line', '/ai/improve-line', rewrite],
+  ['/tailor-resume', '/ai/tailor-resume', tailor],
+  ['/ats-analysis', '/ai/ats-analysis', analyze]
+]) {
+  router.post(route, async (req, res, next) => {
+    try {
+      const data = await forwardToPython(endpoint, req.body);
+      if (data) return res.json(data);
+      if (route === '/ai-feedback') return res.json(feedbackFallback(req.body?.resumeData || {}));
+      return res.status(503).json({ error: 'AI service unavailable' });
+    } catch {
+      return local(req, res).catch(next);
+    }
+  });
+}
 
 router.post('/export-docx', async (req, res) => {
   try {

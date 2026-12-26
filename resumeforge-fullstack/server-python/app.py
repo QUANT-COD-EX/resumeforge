@@ -42,28 +42,28 @@ def health():
 @app.post("/ai/feedback")
 def ai_feedback(req: FeedbackRequest):
     try:
-        return generate_structured_json(build_feedback_prompt(req.resumeData))
+        return generate_structured_json(build_feedback_prompt(req.resumeData), "feedback")
     except Exception as exc:
         raise HTTPException(status_code=503, detail=str(exc))
 
 @app.post("/ai/improve-line")
 def ai_improve_line(req: ImproveLineRequest):
     try:
-        return generate_structured_json(build_improve_line_prompt(req.bulletText, req.roleContext or ""))
+        return generate_structured_json(build_improve_line_prompt(req.bulletText, req.roleContext or ""), "rewrite")
     except Exception as exc:
         raise HTTPException(status_code=503, detail=str(exc))
 
 @app.post("/ai/tailor-resume")
 def ai_tailor_resume(req: TailorRequest):
     try:
-        return generate_structured_json(build_tailor_prompt(req.resumeData, req.jobDescription))
+        return generate_structured_json(build_tailor_prompt(req.resumeData, req.jobDescription), "tailor")
     except Exception as exc:
         raise HTTPException(status_code=503, detail=str(exc))
 
 @app.post("/ai/ats-analysis")
 def ai_ats_analysis(req: FeedbackRequest):
     try:
-        return generate_structured_json(build_ats_analysis_prompt(req.resumeData))
+        return generate_structured_json(build_ats_analysis_prompt(req.resumeData), "ats")
     except Exception as exc:
         raise HTTPException(status_code=503, detail=str(exc))
 

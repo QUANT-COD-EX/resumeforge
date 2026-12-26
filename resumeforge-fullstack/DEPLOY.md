@@ -17,8 +17,7 @@ Vercel Project (resumeforge-fullstack/)
 │       └── export-docx.py
 ```
 
-> No database. Resume data stays in the user's browser (`localStorage`).
-> Users download their resume as PDF or DOCX — nothing is stored server-side.
+Drafts are saved locally. Sharing stores a copy on the configured backend. AI requests can send submitted content to both configured providers when failover occurs.
 
 ## Step 1: Deploy to Vercel
 
@@ -53,6 +52,10 @@ In your Vercel project → **Settings → Environment Variables**, add:
 | `GROQ_API_KEY` | Your Groq API key (from [console.groq.com](https://console.groq.com)) |
 | `GEMINI_API_KEY` | Your Gemini API key (from [aistudio.google.com](https://aistudio.google.com)) |
 | `PYTHON_SERVICE_URL` | *(leave empty — Python runs as serverless on Vercel)* |
+
+AI requests try Groq GPT-OSS 120B, Gemini Flash-Lite, then Groq Llama 3.3 70B. GPT-OSS uses the Groq key. No OpenAI key is required. Set `AI_PRIMARY_PROVIDER=gemini` to try Gemini first. Optional `GROQ_MODEL` and `GEMINI_MODEL` values override the first model for each provider. Keep these keys server-side.
+
+Each attempt has an eight-second timeout. Missing keys are skipped. If all attempts fail, review and text import use local checks. Rewrites, tailoring and ATS analysis report that the service is unavailable. The browser extracts text before requesting a PDF import. The server also tries text extraction for raw PDFs. Raw scans without extracted text require Gemini.
 
 > **After adding env vars**, redeploy: `vercel --prod`
 

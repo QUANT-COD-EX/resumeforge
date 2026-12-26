@@ -9,7 +9,7 @@ class handler(BaseHTTPRequestHandler):
         length = int(self.headers.get('Content-Length', 0))
         body = json.loads(self.rfile.read(length))
         try:
-            result = generate_structured_json(build_improve_line_prompt(body.get('bulletText', ''), body.get('roleContext', '')))
+            result = generate_structured_json(build_improve_line_prompt(body.get('bulletText', ''), body.get('roleContext', '')), "rewrite")
             self.send_response(200)
             self.send_header('Content-Type', 'application/json')
             self.end_headers()

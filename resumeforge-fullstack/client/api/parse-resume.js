@@ -1,135 +1,4 @@
-function extractJson(rawText) {
-  if (!rawText) return null;
-  const cleaned = rawText.trim();
-  const fence = cleaned.match(/```(?:json)?\s*(\{[\s\S]*?\})\s*```/);
-  if (fence) {
-    try { return JSON.parse(fence[1]); } catch {}
-  }
-  const brace = cleaned.match(/\{[\s\S]*\}/);
-  if (brace) {
-    try { return JSON.parse(brace[0]); } catch {}
-  }
-  try { return JSON.parse(cleaned); } catch {}
-  return null;
-}
-
-async function callLLM(prompt, pdfBase64) {
-  const groqKey = (process.env.GROQ_API_KEY || '').trim();
-  const geminiKey = (process.env.GEMINI_API_KEY || '').trim();
-
-  // 1. Try Groq (Primary)
-  if (groqKey && groqKey !== 'your_groq_api_key_here') {
-    let availableModels = [];
-    try {
-      const modelsRes = await fetch('https://api.groq.com/openai/v1/models', {
-        headers: { Authorization: `Bearer ${groqKey}` },
-        signal: AbortSignal.timeout(5000)
-      });
-      if (modelsRes.ok) {
-        const mData = await modelsRes.json();
-        const available = (mData.data || []).map((m) => m.id);
-        const preferences = [
-          'openai/gpt-oss-120b',
-          'llama-3.3-70b-versatile',
-          'llama-3.1-70b-versatile',
-          'llama3-70b-8192',
-          'openai/gpt-oss-20b',
-          'llama-3.1-8b-instant',
-          'llama3-8b-8192',
-          'mixtral-8x7b-32768',
-          'gemma2-9b-it'
-        ];
-        availableModels = preferences.filter((p) => available.includes(p));
-        if (availableModels.length === 0 && available.length > 0) {
-          availableModels = available.slice(0, 3);
-        }
-      }
-    } catch (e) {
-      console.warn('Groq list models exception:', e.message);
-    }
-
-    if (availableModels.length === 0) {
-      availableModels = ['llama-3.1-70b-versatile', 'llama3-70b-8192', 'llama3-8b-8192', 'mixtral-8x7b-32768'];
-    }
-
-    for (const model of availableModels) {
-      try {
-        const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${groqKey}`,
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({
-            model,
-            messages: [
-              {
-                role: 'system',
-                content: 'You are an expert resume parsing engine. You extract information from resume text and convert it into strictly valid JSON matching the required schema.'
-              },
-              { role: 'user', content: prompt }
-            ],
-            temperature: 0.1,
-            response_format: { type: 'json_object' }
-          }),
-          signal: AbortSignal.timeout(18000)
-        });
-
-        if (res.ok) {
-          const data = await res.json();
-          const content = data.choices?.[0]?.message?.content;
-          const parsed = extractJson(content);
-          if (parsed && parsed.personal && parsed.personal.fullName) {
-            return parsed;
-          }
-        }
-      } catch (e) {
-        console.warn(`Groq (${model}) parse failed:`, e.message);
-      }
-    }
-  }
-
-  // 2. Try Gemini (Fallback)
-  if (geminiKey && geminiKey !== 'your_gemini_api_key_here') {
-    for (const model of ['gemini-1.5-flash', 'gemini-2.0-flash', 'gemini-1.5-pro']) {
-      try {
-        const parts = [{ text: prompt }];
-        if (pdfBase64) {
-          parts.push({
-            inline_data: {
-              mime_type: 'application/pdf',
-              data: pdfBase64
-            }
-          });
-        }
-        const res = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${geminiKey}`,
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              contents: [{ parts }],
-              generationConfig: { responseMimeType: 'application/json', temperature: 0.1 }
-            }),
-            signal: AbortSignal.timeout(18000)
-          }
-        );
-        if (res.ok) {
-          const data = await res.json();
-          const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
-          const parsed = extractJson(text);
-          if (parsed && parsed.personal && parsed.personal.fullName) {
-            return parsed;
-          }
-        }
-      } catch (e) {
-        console.warn(`Gemini (${model}) parse failed:`, e.message);
-      }
-    }
-  }
-
-  return null;
-}
+import { callLLM } from '../server/ai.js'
 
 const ACHIEVEMENT_HEADERS = [
   'ACHIEVEMENTS & AWARDS', 'AWARDS & ACHIEVEMENTS', 'AWARDS AND ACHIEVEMENTS',
@@ -1002,7 +871,17 @@ export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).end();
 
   try {
-    const { resumeText, links = [], filename = '', pdfBase64 = '' } = req.body || {};
+    const { links = [], filename = '', pdfBase64 = '' } = req.body || {};
+    let resumeText = req.body?.resumeText?.trim() || '';
+    // Groq's text models need extracted text. Browser imports already supply it.
+    if (!resumeText && pdfBase64) {
+      try {
+        const { extractText } = await import('unpdf');
+        const bytes = new Uint8Array(Buffer.from(pdfBase64, 'base64'));
+        const { text } = await extractText(bytes, { mergePages: true });
+        resumeText = text.trim();
+      } catch { /* Image-only documents can still be read by Gemini. */ }
+    }
 
     if (!resumeText && !pdfBase64) {
       return res.status(400).json({ error: 'Either resumeText or pdfBase64 is required.' });
@@ -1096,7 +975,7 @@ JSON Schema:
 Resume Text:
 ${resumeText || '(See attached PDF document)'}${linksBlock}`;
 
-    const aiResult = await callLLM(prompt, pdfBase64);
+    const aiResult = await callLLM('parse', prompt, { pdfBase64, pdfOnly: !resumeText?.trim() });
     if (aiResult && aiResult.personal && aiResult.personal.fullName && aiResult.personal.fullName !== 'Full Name') {
       aiResult.education = Array.isArray(aiResult.education) ? aiResult.education : [];
       aiResult.experience = Array.isArray(aiResult.experience) ? aiResult.experience : [];
@@ -1136,10 +1015,10 @@ ${resumeText || '(See attached PDF document)'}${linksBlock}`;
       return res.json(aiResult);
     }
 
-    const fallbackResult = parseResumeFromTextAndLinks(resumeText || '', links, filename);
+    if (!resumeText) return res.status(503).json({ error: 'PDF reading unavailable. Please provide extracted text.' });
+    const fallbackResult = parseResumeFromTextAndLinks(resumeText, links, filename);
     return res.json(fallbackResult);
   } catch (err) {
-    console.error('Parse resume error:', err);
-    return res.status(500).json({ error: 'Failed to parse resume PDF: ' + err.message });
+    return res.status(500).json({ error: 'Failed to parse resume PDF' });
   }
 }
